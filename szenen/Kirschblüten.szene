@@ -1,0 +1,49 @@
+// Kirschblüten im Wind vor der Abendsonne
+// partikel: 420
+float3 hintergrund(float2 uv, float2 p) {
+    float3 c = lerp(rgb(0x5b4b8a), rgb(0xf7a8a0), smoothstep(0, .62, uv.y));
+    c = lerp(c, rgb(0xffd9b3), smoothstep(.45, .85, uv.y));
+    float2 s = p - float2(.18 - maus.x * .015, .02);
+    float d = length(s);
+    c += rgb(0xffe0b0) * .30 * exp(-5 * d);
+    c = lerp(c, rgb(0xfff3dc), smoothstep(.1015, .099, d));
+    float n = wolken(float2(p.x * 1.5 + zeit * .01, p.y * 7), 5);
+    c = lerp(c, rgb(0xffc7bd), smoothstep(.48, .8, n) * .5 * smoothstep(-.2, .2, p.y));
+    float px = 1.5 / groesse.y;
+    // Ferner Vulkan
+    float2 v = p - float2(-.38 + -maus.x * .02, -.24);
+    float berg = .30 * exp(-abs(v.x) * 3.6) - .03;
+    berg = min(berg, .215 + .006 * sin(v.x * 90));
+    float3 stein = lerp(rgb(0x7d6a9f), rgb(0xd99ba3), smoothstep(.2, -.05, v.y));
+    float schnee = smoothstep(-.004, .004, v.y - .150 - .022 * rauschen(float2(v.x * 45, 2)) - .012 * sin(v.x * 70));
+    c = lerp(c, lerp(stein, rgb(0xffeef0), schnee * .9), smoothstep(px, 0, v.y - berg));
+    [loop] for (int k = 0; k < 4; k++) {
+        float t = k / 3.0, x = p.x + maus.x * (.03 + .06 * t) + k * 2.9;
+        float h = -.23 - .072 * k + .10 * rauschen(float2(x * (1.7 + k * .5), k)) + .014 * rauschen(float2(x * 26, k + 2)) * (1 + k);
+        float3 f = lerp(rgb(0xb88aa8), rgb(0x2c1c3c), pow(t, .8));
+        c = lerp(c, lerp(f, rgb(0xf0b0ac), .45 * (1 - t) * saturate((h - p.y) * 7)), smoothstep(px, 0, p.y - h));
+    }
+    return c;
+}
+Teil teil(uint id, float4 z) {
+    Teil t = (Teil)0;
+    float4 y = zufall4(id + 800);
+    float nah = pow(z.w, 5);
+    float v = .035 + .04 * y.x + .10 * nah;
+    float s = frac(z.y + zeit * v);
+    float boe = sin(zeit * .21) * .5 + sin(zeit * .09 + 1) * .5;
+    float2 o = float2(frac(z.x + zeit * v * 1.1 + boe * .03), 1 - s);
+    t.ort = float2((o.x - .5) * (seiten + .3), (o.y - .5) * 1.2);
+    t.ort += float2(sin(zeit * (.7 + y.y) + 20 * y.z), .6 * cos(zeit * (.9 + y.z) + 9 * y.x)) * (.016 + .02 * nah) + maus * (.03 + .10 * nah);
+    float2 weg = t.ort - maus; float d = length(weg); t.ort += weg / (d + .001) * .06 * exp(-d * d * 60);
+    float kipp = abs(sin(zeit * (.8 + 1.3 * y.w) + 30 * y.x));
+    float g = .006 + .006 * y.y + .024 * nah;
+    float w = zeit * (.3 + .8 * y.z) * (y.x > .5 ? 1 : -1) + 40 * y.w;
+    t.groesse = g * (.28 + .42 * kipp);
+    t.strecke = float2(cos(w), sin(w)) * (g - t.groesse * .55);
+    t.form = 3;
+    float3 f = lerp(rgb(0xff9fbd), rgb(0xffe0ea), y.z) * (.72 + .28 * kipp);
+    t.deckung = nah > .45 ? .72 : .95;
+    t.farbe = f * t.deckung;
+    return t;
+}

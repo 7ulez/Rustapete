@@ -1,0 +1,24 @@
+// effekt
+// partikel: 1500
+float4 schicht(float2 uv, float2 p) {
+    float g = exp(-(p.y + .5) * 5.5) * (.75 + .25 * rauschen(float2(p.x * 2, zeit * .7)));
+    return float4(rgb(0xff5a1a) * g * .28, 0);
+}
+Teil teil(uint id, float4 z) {
+    Teil t = (Teil)0;
+    if (zuviel(id)) return t;
+    float4 y = zufall4(id + 70000);
+    float s = frac(z.y + zeit * (.05 + .12 * y.x)), auf = s * (.5 + .7 * y.y);
+    float w = auf * 9 + zeit * .3 + 12 * y.z + z.x * 7;
+    float2 o = float2((z.x - .5) * (seiten + .1), -.54 + auf);
+    o.x += (.05 * sin(w) + .018 * sin(auf * 26 + zeit * .8 + 40 * y.w)) * (.3 + s) + maus.x * .08 * s;
+    float2 weg = o - maus; float d = length(weg); o += weg / (d + .001) * .05 * exp(-d * d * 70);
+    t.ort = o;
+    float gross = pow(z.w, 9);
+    t.groesse = (.0013 + .0024 * z.z + .012 * gross) * (1 - .6 * s);
+    t.strecke = float2(.14 * cos(w), 1) * (gross > .2 ? 0 : .0035 + .006 * y.x);
+    float hell = pow(1 - s, 1.4) * smoothstep(0, .04, s) * (.55 + .45 * sin(zeit * (6 + 9 * y.y) + 90 * y.z));
+    t.farbe = lerp(rgb(0xff4a10), rgb(0xffd27a), pow(1 - s, 2) * (.4 + .6 * y.w)) * hell * (gross > .2 ? .4 : 1.7);
+    t.deckung = gross > .2 ? 0 : .5 * hell;
+    return t;
+}

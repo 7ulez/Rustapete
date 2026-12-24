@@ -1,0 +1,32 @@
+// Spiralgalaxie aus 60000 Sternen, neigt sich mit der Maus
+// partikel: 60000
+float3 hintergrund(float2 uv, float2 p) {
+    float3 c = lerp(rgb(0x05060f), rgb(0x0d0a1e), uv.y);
+    float n = wolken(p * 2.2 + 3, 5);
+    c += rgb(0x2a1850) * pow(n, 3) * 1.1;
+    c += rgb(0xffd9b0) * .10 * exp(-6 * length(p * float2(1, 2)));
+    c += sterne(p + maus * .01, 28, .5) * float3(.8, .85, 1);
+    return c;
+}
+Teil teil(uint id, float4 z) {
+    Teil t = (Teil)0;
+    float4 y = zufall4(id + 900001);
+    bool kern = z.w < .22;
+    float r = kern ? pow(z.x, 1.35) * .22 : .06 + .78 * pow(z.x, .75);
+    float arm = floor(z.y * 3) * TAU / 3;
+    float streu = (y.x + y.y + y.z - 1.5) * (.55 + .25 / (r + .25));
+    float w = kern ? z.y * TAU : arm + streu * .8 + 3.1 * log(r + .05);
+    w -= zeit * (kern ? .05 + .05 * z.z : .032); // Arme drehen gemeinsam, sonst wickeln sie sich auf
+    float3 o = float3(cos(w) * r, (y.w - .5) * (kern ? 1.3 * r : .10 * exp(-r * 3)), sin(w) * r);
+    float neig = 1.02 - maus.y * .5, s, c; sincos(neig, s, c);
+    o.xz = drehen(o.xz, maus.x * .35);
+    float3 q = float3(o.x, o.y * s + o.z * c, o.z * s - o.y * c);
+    float tiefe = 1 / (1.35 + q.z * .55);
+    t.ort = drehen(q.xy * tiefe * 1.25, .28) * min(1, seiten * 1.15); // Hochformat: kleiner
+    float hell = pow(y.y, 5);
+    t.groesse = (.0011 + .0042 * hell) * tiefe * 1.2;
+    float3 f = lerp(rgb(0xffd2a0), rgb(0x6f8cff), smoothstep(.05, .55, r));
+    if (y.z > .93 && !kern) { f = rgb(0xff5fa2); t.groesse *= 1.7; }
+    t.farbe = f * (.30 + .9 * hell) * (.75 + .25 * sin(zeit * (1 + 3 * z.z) + 40 * z.w));
+    return t;
+}

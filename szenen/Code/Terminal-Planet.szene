@@ -1,0 +1,94 @@
+// Ein Planet aus Zeichen, umkreist von Ringen aus Quelltext
+// partikel: 5000
+// text: use std::collections::HashMap;   // everything starts somewhere
+// text: pub async fn dream(world: &mut World) -> Result<Light> {
+// text:     let mut ideas = HashMap::new();
+// text:     for (i, spark) in world.sparks().enumerate() {
+// text:         ideas.insert(i, spark.ignite(0.42)?);   // warm up
+// text:     }
+// text:     while let Some(bug) = world.next_bug().await {
+// text:         match bug.kind { Kind::Moth => bug.set_free(), _ => fix(bug) }
+// text:     }
+// text:     Ok(ideas.into_values().sum())
+// text: }
+// text: def fib(n): return n if n < 2 else fib(n - 1) + fib(n - 2)
+// text: SELECT star, mass FROM sky WHERE mass > 1.4 ORDER BY age;
+// text: const loop = async () => { await tick(16); render(scene); loop(); }
+// text: git commit -m "make it work, make it right, make it fast"
+// text: #include <stdio.h>   int main(void) { puts("hello, world"); }
+// text: struct Node { value: u64, next: Option<Box<Node>>, seen: bool }
+// text: if (coffee.empty()) { throw new Error("418 I am a teapot"); }
+// text: let answer = 6 * 7;   // do not touch, nobody knows why it works
+// text: export default function App() { return "still compiling"; }
+// text: cargo test --release && git push origin main   # friday 17:59
+static const float R = .335;
+static const float2 M = float2(0, -.02);
+float2 mitte() { return M - maus * .02; }
+float neig() { return .27 + maus.y * .16; }
+float3 ring(float2 q, float px) {
+    float s = sin(neig());
+    float z = q.y / s, r = length(float2(q.x, z));
+    float band = (r - 1.42) / .105;
+    if (band < 0 || band > 8) return 0;
+    float i = floor(band), w = atan2(z, q.x);
+    float n = floor(TAU * (1.42 + (i + .5) * .105) / .0525 / 64 + .5) * 64;
+    float dreh = zeit * .035 / pow(1.4 + i * .1, 1.5) * (1 + .3 * zufall(i));
+    float col = -(w / TAU + dreh) * n;
+    float wpx = px / .105 / max(abs(z) / r * s + abs(q.x) / r * .8, s);
+    // Vorn liest man den Text aufrecht, hinten steht er kopf
+    float3 c = code(float2(z < 0 ? -col : col, z < 0 ? i * 3 + frac(band) : i * 3 + 1 - frac(band)), wpx * .75);
+    return c * (.55 + .5 * (z < 0)) + rgb(0x3a4a90) * .10;
+}
+float3 hintergrund(float2 uv, float2 p) {
+    float px = 1 / groesse.y / R;
+    float3 c = lerp(rgb(0x04050d), rgb(0x0b0e22), uv.y);
+    c += rgb(0x2a3a90) * pow(wolken(p * 2 + 3, 5), 3) * .8 + rgb(0x6a2a70) * pow(wolken(p * 1.7 + 17, 5), 4);
+    c += sterne(p + maus * .006, 40, .55);
+    float2 q = drehen((p - mitte()) / R, .10);
+    float d = length(q);
+    c += rgb(0x3f8cff) * (.42 * exp(-9 * max(d - 1, 0)) + .12 * exp(-2.2 * max(d - 1, 0)));
+    bool vorn = q.y < 0;
+    if (!vorn && d > 1) c += ring(q, px);
+    if (d < 1) {
+        float3 n = float3(q, sqrt(1 - d * d));
+        float s, k; sincos(.38, s, k);
+        float3 a = float3(n.x, n.y * k - n.z * s, n.z * k + n.y * s);
+        float zeilen = 58, b = asin(clamp(a.y, -1, 1)) / PI * zeilen, zl = floor(b), breit = (zl + .5) / zeilen * PI;
+        float spalten = max(floor(cos(breit) * zeilen * 4), 8);
+        float l = (atan2(a.x, a.z) / TAU + zeit * .004) * spalten, sp = floor(l);
+        float lw = (sp + .5) / spalten * TAU - 0; float3 g = float3(sin(lw) * cos(breit), sin(breit), cos(lw) * cos(breit));
+        float land = wolken(float2(g.x + g.z * .7, g.y * 1.2 - g.z * .6) * 1.9 + 4.3, 5);
+        float eis = smoothstep(.80, .9, abs(g.y) + .2 * (land - .5));
+        bool fest = land > .50 || eis > .5;
+        float tausch = floor(zeit * .6 + 40 * zufall(float2(sp, zl)));
+        float zf = zufall(float2(sp + tausch * 3.1, zl));
+        uint ch = fest ? (land > .62 ? 35 + uint(zf * 4) : 48 + uint(zf * 42)) : (zf < .55 ? 46 : zf < .8 ? 126 : 45);
+        float wp = px * zeilen / PI / max(n.z, .22);
+        float gl = schrift(float2(frac(l), 1 - frac(b)), ch, wp * .8);
+        float licht = saturate(dot(n, normalize(float3(-.55, .45, .65))) * 1.3 + .12);
+        float3 f = eis > .5 ? rgb(0xe8f4ff) : fest ? lerp(rgb(0x37e08a), rgb(0xd7e87a), smoothstep(.5, .75, land)) : rgb(0x3f8cff) * .75;
+        float3 o = (fest ? rgb(0x0c3a2c) : rgb(0x081a44)) * (.25 + licht);
+        o += f * gl * (.16 + 1.15 * licht);
+        // Stadtlichter auf der Nachtseite
+        if (fest && zufall(float2(sp, zl) + 9) > .72) o += rgb(0xffa040) * gl * (1 - smoothstep(0, .35, licht)) * 1.3;
+        float wo = wolken(float2(g.x - g.z * .5, g.y * 2.4) * 2.4 + zeit * .010, 4);
+        o += rgb(0xbfd4ff) * smoothstep(.56, .74, wo) * .28 * licht;
+        o += rgb(0x59a8ff) * pow(1 - n.z, 3) * (.25 + .9 * licht);
+        c = lerp(o, c, smoothstep(1 - px * 1.5, 1, d));
+    }
+    if (vorn) { float3 r = ring(q, px); c = c * (1 - .35 * saturate(dot(r, 1))) + r; }
+    return c;
+}
+Teil teil(uint id, float4 z) {
+    Teil t = (Teil)0;
+    // Satelliten und Datenpakete auf Bahnen, dazu Staub im Ring
+    bool sat = id < 60;
+    float r = sat ? 1.12 + .22 * z.x : 1.36 + 1.05 * z.x, w = z.y * TAU + zeit * (sat ? .25 : .06) / pow(r, 1.5);
+    float s = sin(neig() + (sat ? (z.z - .5) * 2.4 : 0));
+    float2 q = float2(cos(w) * r, sin(w) * r * s + (z.w - .5) * .02);
+    if (sin(w) * s > 0 && length(q) < 1) return t;
+    t.ort = drehen(q, -.10) * R + mitte();
+    t.groesse = sat ? .0032 : .0007 + .0012 * z.w;
+    t.farbe = (sat ? rgb(0xffe0a0) * (.6 + .5 * sin(zeit * 2 + 30 * z.w)) : rgb(0x9fc0ff) * .35);
+    return t;
+}

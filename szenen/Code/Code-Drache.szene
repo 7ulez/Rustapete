@@ -1,0 +1,91 @@
+// Ein Drache aus Zeichen windet sich über alle Monitore
+// partikel: 75000
+// Lichtpuls mit weicher Vorderkante
+float welle1(float x, float k) { x = frac(x); return smoothstep(0, .07, x) * exp(-x * k); }
+float2 bahn(float s) {
+    // s = 0 Kopf .. 1 Schwanz
+    // Quer über die drei unteren Monitore, in der Mitte ein Bogen auf den oberen
+    float a = s * 5.6 - zeit * .10, x = .72 * sin(a);
+    float y = -.15 + .115 * sin(a * 3 + .8) + .42 * exp(-x * x * 16) * smoothstep(-.2, .8, cos(a));
+    return float2(x, y + .02 * sin(a * 7 - zeit * .5));
+}
+float2 kopfort() { return bahn(0); }
+float2 kopfricht() { return normalize(bahn(0) - bahn(.012)); }
+float kapsel(float2 p, float2 a, float2 b, float ra, float rb) { float2 v = p - a, u = b - a; float h = saturate(dot(v, u) / dot(u, u)); return length(v - u * h) - lerp(ra, rb, h); }
+float3 hintergrund(float2 uv, float2 p) {
+    float3 c = lerp(rgb(0x2a0f1c), rgb(0x07060f), smoothstep(-.5, .35, p.y));
+    float2 s = p - float2(.03 - maus.x * .02, .27); float d = length(s);
+    c += rgb(0xff5a3a) * (.30 * exp(-5 * d) + .10 * exp(-1.6 * d));
+    c = lerp(c, lerp(rgb(0xff6a3c), rgb(0xd92a3c), smoothstep(.12, -.14, s.y)), smoothstep(.1505, .1495, d) * (.92 - .25 * smoothstep(.45, .7, wolken(float2(p.x * 3 + zeit * .01, p.y * 16), 4))));
+    // Wolkenbänke im Tuschestil
+    [loop] for (int k = 0; k < 4; k++) {
+        float x = p.x * (1.8 + .3 * k) + k * 7.1 + zeit * .012 * (k + 1) + maus.x * .03 * k;
+        float h = -.10 - .10 * k + .10 * wolken(float2(x * 1.5, k), 4) + .035 * abs(sin(x * 6.5 + 2 * rauschen(float2(x * 3, k))));
+        float3 f = lerp(rgb(0x5a2232), rgb(0x120a16), k / 3.0);
+        float dd = h - p.y;
+        c = lerp(c, f + rgb(0xff8a5a) * .30 * exp(-dd * 90) * (1 - k * .2), smoothstep(0, .0015, dd));
+        c = lerp(c, rgb(0x2a0f1c), .30 * smoothstep(.0, .16, dd));
+    }
+    c += rgb(0xff9a5a) * .10 * exp(-length(p - kopfort()) * 9);
+    return c;
+}
+float3 schuppe(float n) { return n < .45 ? rgb(0x3dffb0) : n < .75 ? rgb(0x25d0c8) : n < .92 ? rgb(0xffd76a) : rgb(0xff7a4a); }
+Teil teil(uint id, float4 z) {
+    Teil t = (Teil)0;
+    float4 y = zufall4(id + 150000);
+    float2 ko = kopfort(), kr = kopfricht(), kn = float2(-kr.y, kr.x);
+    if (kr.x < 0) kn = -kn;
+    if (id < 13000) {
+        // Kopf: dicht mit kleinen Zeichen gefüllte Umrisse
+        float2 a, b; float ra, rb, hell = 1; float3 f = rgb(0x3dffb0);
+        uint k = id % 26; float g = .135;
+        if (k < 9) { a = float2(-.55, .05); b = float2(.18, .10); ra = .34; rb = .25; }
+        else if (k < 13) { a = float2(.18, .12); b = float2(.86, .06); ra = .23; rb = .13; f = rgb(0x4affc0); }
+        else if (k < 16) { float auf = .16 + .10 * sin(zeit * .7); a = float2(-.05, -.16); b = float2(.68, -.24 - auf); ra = .13; rb = .07; f = rgb(0x25d0c8); }
+        else if (k < 20) { float v = z.z; float sg = k % 2 ? 1 : .82; a = float2(-.35 - .95 * v, .30 + .55 * v * sg + .12 * sin(v * 5)); b = a + float2(-.03, .02); ra = rb = .085 * (1 - .85 * v); f = rgb(0xffd76a); }
+        else if (k < 23) { float v = z.z; a = float2(-.55 - 1.0 * v, (floor(z.w * 6) / 5 - .5) * .95 * (1 + .5 * v) + .10 * sin(v * 6 - zeit * 2 + floor(z.w * 6))); b = a + .01; ra = rb = .05 * (1 - v); f = rgb(0xff7a4a); }
+        else if (k == 23) { a = b = float2(.12, .20); ra = rb = .075; f = rgb(0xffffff); hell = .8; }
+        else if (k == 24) { float v = z.z; a = float2(.80 + .30 * v - 1.1 * v * v, .10 + (z.w < .5 ? 1 : -.7) * (.75 * v) + .10 * sin(v * 7 - zeit * 1.8)); b = a + .01; ra = rb = .018; f = rgb(0xffd76a); hell = 1.5; }
+        else { float v = floor(z.z * 6) / 6; bool ob = z.w < .5; a = float2(.30 + .55 * v, ob ? -.06 : -.20 - .16 * (1 + .6 * sin(zeit * .7)) * v); b = a + float2(0, ob ? -.10 : .09); ra = .03; rb = .005; f = rgb(0xfff4e0); hell = 1.4; }
+        float w = y.x * TAU, r = sqrt(y.y), h = z.x;
+        float2 q = lerp(a, b, h) + float2(cos(w), sin(w)) * r * lerp(ra, rb, h);
+        t.ort = ko + (kr * q.x + kn * q.y) * g;
+        t.form = k >= 23 ? 0 : 33 + uint(y.w * 92);
+        t.groesse = k >= 23 ? .0026 : .0038;
+        float l = .55 + .45 * (q.y + .3);
+        t.deckung = k == 23 || k == 24 ? 0 : .55; t.farbe = f * hell * (.30 + .55 * l) * (.5 + .7 * y.z);
+        return t;
+    }
+    if (id < 14500) {
+        // Feuriger Atem aus Satzzeichen
+        float s = frac(z.x + zeit * (.35 + .25 * z.y));
+        t.ort = ko + kr * (.075 + .30 * s) + kn * ((z.z - .5) * (.02 + .20 * s) - .012 + .02 * s * s);
+        t.form = y.x < .5 ? 0 : 33 + uint(y.w * 14); t.groesse = t.form ? .004 + .006 * s : .010 + .022 * s;
+        t.farbe = lerp(rgb(0xffe08a), rgb(0xff3a1a), s) * (1 - s) * (t.form ? .8 : .16) * smoothstep(.1, .5, .5 + .5 * sin(zeit * .45));
+        return t;
+    }
+    float s = pow(z.x, .92);
+    float2 o = bahn(s), ri = normalize(bahn(s - .004) - bahn(s + .004)), n = float2(-ri.y, ri.x);
+    float dick = .056 * smoothstep(-.10, .10, s) * pow(saturate(1.02 - s), .55);
+    if (id % 14 == 0) {
+        // Rückenkamm und Flossen, wehen nach
+        float v = z.y, zack = .6 + .4 * abs(sin(s * 190));
+        t.ort = o + n * (dick * .9 + v * .040 * zack * (1 - s * .6)) * (ri.x < 0 ? -1 : 1) - ri * v * .030;
+        t.form = 124; t.strecke = (n - ri * .7) * 1e-5; float2 e = normalize(float2(-t.strecke.y, t.strecke.x)); t.strecke = -e * 1e-5;
+        t.groesse = .0045; t.farbe = lerp(rgb(0xffd76a), rgb(0xff4a3a), v) * (1 - .6 * v) * .9; t.deckung = .3;
+        return t;
+    }
+    float phi = z.y * PI, quer = cos(phi), tief = sin(phi);
+    t.ort = o + n * quer * dick;
+    // Schuppen aus Zeichen, in Reihen geordnet
+    float reihe = floor(s * 420); float band = .5 + .5 * sin(reihe * 1.1 + quer * 3);
+    t.form = 33 + uint(y.w * 92);
+    t.strecke = (ri.x < 0 ? -ri : ri) * 1e-5;
+    t.groesse = .0032 + .0034 * tief * (1 - .5 * s);
+    float welle = welle1(s * 2.5 + zeit * .18, 7);
+    float bauch = smoothstep(-.45, -.8, quer * clamp(ri.x * 3, -1, 1));
+    float3 f = lerp(schuppe(frac(band * .7 + y.x * .35)), rgb(0xffe9b0), bauch * .75);
+    t.farbe = f * (.10 + .50 * tief * tief + .55 * welle) * (.55 + .6 * y.z);
+    t.deckung = .35 + .35 * tief;
+    return t;
+}

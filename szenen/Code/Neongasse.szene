@@ -1,0 +1,76 @@
+// Regennacht in einer Gasse, deren Leuchtreklamen programmieren können
+// partikel: 3200
+// text: SUDO
+// text: RAMEN
+// text: 404
+// text: while
+// text: NULL
+// text: BAR{}
+// text: async
+// text: sushi
+// text: REGEX
+// text: 18:59
+// text: HOTEL
+// text: merge
+// text: KAFFEE
+// text: root
+// text: //TODO
+// text: Rust
+// text: LOOP
+// text: git
+// text: pixel
+// text: 42
+static const int LANG[20] = { 4, 5, 3, 5, 4, 5, 5, 5, 5, 5, 5, 5, 6, 4, 6, 4, 4, 3, 5, 2 };
+
+static const float F = .86, WEIT = 3.1, HOCH = 1.75; static const float2 FL = float2(.0, -.155); static const int N = 20;
+float3 rohr(float h) { return h < .2 ? rgb(0xff2f7d) : h < .38 ? rgb(0x22e6ff) : h < .54 ? rgb(0xffb52e) : h < .70 ? rgb(0x9a5cff) : h < .86 ? rgb(0x3dffa2) : rgb(0xff5a36); }
+float3 nebel(float t) { return lerp(rgb(0x2a1650), rgb(0x8a2f86), saturate(t * .016)); }
+// r: Blickrichtung mit z = 1, auge: Höhe über dem Boden, ab: erst ab dieser Tiefe
+float3 gasse(float2 r, float auge, float ab, float px, bool spiegel) {
+    float t = WEIT / max(abs(r.x), 1e-4); float s = r.x < 0 ? -1 : 1; float y = auge + r.y * t; float3 c;
+    float block = floor(t / 5.5 + (s > 0 ? .4 : 0)), hoch = 11 + 14 * zufall(float2(block, s));
+    float2 hp = float2(r.x, r.y); float3 him = lerp(rgb(0x6a2a86), rgb(0x0c0a24), saturate(r.y * 1.25)) + rgb(0xff5a9a) * .25 * exp(-length(hp) * 4); him += rgb(0x8a60c0) * .25 * pow(wolken(hp * 3 + zeit * .02, 4), 2);
+    if (t < 90 && y < hoch) {
+        // Hauswand mit Fenstern, Simsen und Klimageräten
+        float2 w = float2(t, y); float2 g = w / float2(1.5, 1.9), z = floor(g), f = frac(g) - .5; float wp = px * t * t / WEIT / F;
+        c = lerp(rgb(0x17142a), rgb(0x241a34), zufall(float2(block, s + 3))) * (.7 + .4 * rauschen(w * float2(2, 7))); float n = zufall(z + s * 31 + block * 7);
+        float fe = max(abs(f.x) - .30, abs(f.y + .03) - .32), an = step(.52, n) * step(1.9, y); float3 lf = lerp(rgb(0xffc478), rgb(0x7ac8ff), step(.80, n)) * (.35 + .5 * zufall(z + 5)); lf *= .75 + .25 * sin(zeit * (n > .93 ? 9 : .3) + n * 60);
+        float innen = smoothstep(wp, -wp, fe) * (1 - .8 * smoothstep(.02 + wp, .02, abs(f.x))); c = lerp(c, lerp(rgb(0x0c0c1c), lf * (.7 + .5 * f.y), an), innen); c += lf * an * .12 * exp(-max(fe, 0) * 9);
+        c *= 1 - .4 * smoothstep(.44, .5, abs(f.y)); if (y < 2.6) { float lad = step(.45, zufall(float2(floor(t / 3.2), s + 8))); float2 lq = float2(frac(t / 3.2) - .5, y - 1.2); float3 lf2 = rohr(zufall(float2(floor(t / 3.2), s))); float ld = max(abs(lq.x) - .37, abs(lq.y) - 1.0);
+            // Laden: warmes Licht, Regale mit bunten Waren, Neonrahmen
+            float2 re = float2(lq.x * 16, y * 2.6); float wa = zufall(floor(re) + block * 5); float2 wf = frac(re); float3 in2 = lerp(rgb(0x2c1418), rgb(0xffb468) * .75, smoothstep(-1.2, 1.3, lq.y)); in2 = lerp(in2, lerp(rohr(wa), rgb(0x20101c), .45), step(.18, wa) * step(abs(wf.x - .5), .34) * step(wf.y, .30 + .45 * wa) * step(-.75, lq.y)); in2 *= 1 - .7 * step(.93, wf.y);
+            c = lerp(c, in2 * .8, lad * step(ld, 0)); c += lf2 * lad * (.9 * smoothstep(.035, .012, abs(ld)) + .20 * exp(-abs(ld) * 7)); }
+    } else { c = him; t = 90; }
+    c = lerp(c, nebel(t), (1 - exp(-t * .028)) * (t < 90 ? 1 : .35));
+    // Kabel quer über die Gasse
+    [loop] for (int k = 0; k < 7; k++) { float tz = 6 + k * 4.5, x = r.x * tz, yk = 6.2 + 1.3 * (k % 3) + .10 * x * x + .22 * x * (k % 2 ? 1 : -1) - (auge + r.y * tz); float wk = px * tz / F; c = lerp(c, rgb(0x07060f), smoothstep(.022 + wk, .022, abs(yk)) * step(abs(x), WEIT) * .85); }
+    // Leuchtreklamen, hinten beginnend
+    [loop] for (int i = N - 1; i >= 0; i--) {
+        float tz = i == 1 ? 3.55 : 3.9 + i * 1.75; if (tz < ab) continue; float se = i % 2 ? 1 : -1; int l = LANG[i]; float gr = .62 + .55 * zufall(i + .3), breit = gr * .62, lang = l * gr * .86; float ym = 3.4 + 6.4 * zufall(i * 1.7 + 2) + (i < 4 ? -.6 : 0) + (i % 3 == 0 ? 1.6 : 0); if (i < 2) { gr = .52; breit = gr * .62; lang = l * gr * .86; ym = 1.45; }
+        float2 q = float2(r.x * tz - se * (WEIT - .12 - breit * .5), auge + r.y * tz - ym); float wp = px * tz / F; float2 a = abs(q) - float2(breit, lang + gr * .3) * .5; float d = length(max(a, 0)) + min(max(a.x, a.y), 0);
+        float h = zufall(i * 3.1 + 1), fl = i % 5 == 3 ? .55 + .45 * step(.12, frac(zeit * .37 + h) + .15 * sin(zeit * 40)) : .92 + .08 * sin(zeit * 2 + i); float3 fa = rohr(h) * fl; float ne = exp(-tz * .022);
+        c += fa * ne * (.40 * exp(-max(d, 0) * 2.6) + .10 * exp(-max(d, 0) * .7)) * (spiegel ? 1.2 : .8);
+        if (d < wp) {
+            float3 k = lerp(rgb(0x120c22), fa * .20, .6); float y1 = (lang * .5 - q.y) / (gr * .86); int bz = int(floor(y1)); float2 fz = float2(q.x / gr + .5, frac(y1)); fz.x = (fz.x - .5) * 1.72 + .5;
+            uint b = bz >= 0 && bz < l ? buchstabe(i, bz) & 255 : 0; float2 gf = float2(fz.x, fz.y * .98 + .01); float sd = schriftabstand(saturate(gf), b); if (gf.x < 0 || gf.x > 1) sd = -.06;
+            float lauf = frac(zeit * .35 + h) * (l + 3), an = i % 4 == 1 ? smoothstep(0, .3, lauf - bz) : 1;
+            k += fa * (1.0 * saturate(sd / (wp / gr) + .5) + .55 * exp(min(sd, 0) * 46)) * an + saturate(sd / (wp / gr) - .6 / 1) * .55 * an; k += fa * 1.1 * smoothstep(.030 + wp, .012, abs(d + .05)); c = lerp(c, lerp(k, nebel(tz), 1 - exp(-tz * .014)), smoothstep(wp, -wp, d));
+        }
+    }
+    return c;
+}
+float3 hintergrund(float2 uv, float2 p) {
+    float px = 1 / groesse.y; float2 r = (p - FL - maus * float2(.03, .015)) / F; float tb = r.y < 0 ? -HOCH / r.y : 1e4;
+    if (tb > WEIT / max(abs(r.x), 1e-4)) return gasse(r, HOCH, 0, px, false);
+    // Nasses Pflaster spiegelt
+    float2 b = float2(r.x * tb, tb); float2 st = b * float2(2.2, 1.3); st.x += .5 * fmod(floor(st.y), 2); float2 sf = abs(frac(st) - .5); float fuge = smoothstep(.43, .5, max(sf.x, sf.y)); float pf = smoothstep(.42, .62, wolken(b * .55 + 3, 4));
+    float2 ri = 0; [loop] for (int k = 0; k < 3; k++) { float2 g = b * (1.3 + .5 * k) + k * 5, z = floor(g); float ph = frac(zeit * .9 + zufall(z + k)); float2 v = frac(g) - .3 - .4 * zufall2(z + floor(zeit * .9 + zufall(z + k)) + k); float l = length(v); ri += v / max(l, .01) * sin((l - ph * .5) * 60) * exp(-abs(l - ph * .5) * 26) * (1 - ph); }
+    float2 rau = (float2(rauschen(b * float2(9, 3)), rauschen(b * float2(7, 4) + 40)) - .5) * lerp(.10, .022, pf) + ri * .018 * pf + fuge * .02;
+    float2 rs = float2(r.x + rau.x, -r.y + rau.y); float3 sp = gasse(rs, -HOCH, tb, px * 3, true) + gasse(rs + float2(0, .035), -HOCH, tb, px * 5, true); sp *= .5;
+    float fr = lerp(.42, .85, pf) * (.55 + .45 * exp(r.y * 2)); float3 c = lerp(rgb(0x120f20), rgb(0x1c1830), rauschen(st * 3)) * (1 - .5 * fuge) + sp * fr * (1 - .45 * fuge * (1 - pf)); return lerp(c, nebel(tb), 1 - exp(-tb * .012));
+}
+Teil teil(uint id, float4 z) {
+    Teil t = (Teil)0; float ti = .35 + .65 * z.w, s = frac(z.y - zeit * (.75 + .5 * ti)); bool b = id % 11 == 0; t.ort = float2((z.x - .5) * 1.8 - .03 * (s - .5), -.55 + 1.1 * s) + maus * .05 * ti;
+    if (b) { s = frac(z.y - zeit * .10 * (1 + z.z)); t.ort.y = -.52 + 1.05 * s; t.form = 33 + id / 11 % 93; t.groesse = .005 + .004 * z.w; t.farbe = rohr(z.z) * .42; return t; }
+    t.groesse = .0006 + .0005 * ti; t.strecke = float2(-.0008, .020 * ti); t.farbe = lerp(rgb(0x9ab8ff), rgb(0xff9ad8), z.z) * .20 * ti; return t;
+}

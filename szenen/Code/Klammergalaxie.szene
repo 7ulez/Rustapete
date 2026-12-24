@@ -1,0 +1,39 @@
+// Spiralgalaxie aus Klammern, Semikolons und Operatoren
+// partikel: 60000
+float3 hintergrund(float2 uv, float2 p) {
+    float2 q = drehen(p - float2(0, -.03) + maus * .01, -.35) * float2(1, 1.75);
+    float r = length(q), w = atan2(q.y, q.x);
+    float3 c = lerp(rgb(0x04040c), rgb(0x0a0818), uv.y);
+    float n = wolken(p * 2.6 + 5, 5);
+    c += rgb(0x3a1f70) * pow(n, 3) * .9 + rgb(0x0f4a78) * pow(wolken(p * 2 + 21, 5), 3) * .7;
+    c += sterne(p, 44, .5);
+    // Leuchtender Staub in den Armen
+    float arm = pow(.5 + .5 * cos(2 * (w - 2.6 * log(r + .04) + zeit * .03)), 3);
+    float staub = wolken(drehen(q, zeit * .03) * 9, 5);
+    c += lerp(rgb(0xff9e64), rgb(0x5a6cff), smoothstep(.08, .6, r)) * arm * staub * .75 * exp(-r * 2.4) * smoothstep(1.1, .5, r);
+    c += rgb(0xffdcb0) * (.42 * exp(-r * 15) + .26 * exp(-r * 5.5));
+    return c;
+}
+Teil teil(uint id, float4 z) {
+    Teil t = (Teil)0;
+    float4 y = zufall4(id + 330000);
+    bool kern = z.w < .16;
+    float r = kern ? .16 * pow(z.x, .8) : .05 + 1.02 * pow(z.x, .72);
+    float w = kern ? z.y * TAU : floor(z.y * 2) * PI + (y.x + y.y + y.z - 1.5) * (1.15 + .10 / (r + .1)) + 2.6 * log(r + .04);
+    w -= zeit * (kern ? .06 : .03);
+    float2 q = float2(cos(w), sin(w)) * r;
+    q.y /= 1.75; q = drehen(q, .35);
+    float hoch = (y.w - .5) * .05 * exp(-r * 3);
+    t.ort = q + float2(0, -.03 + hoch) + maus * (.012 + .03 * y.y);
+    uint zs[16] = { 123, 125, 40, 41, 91, 93, 60, 62, 59, 61, 43, 42, 47, 38, 124, 35 };
+    float g = pow(y.z, 7);
+    t.form = zs[uint(y.x * 97) % 16];
+    t.groesse = (kern ? .0022 : .0026) + .0022 * y.w + .017 * g;
+    float dr = 1.1 * sin(zeit * (.15 + .3 * y.y) + 30 * y.x); t.strecke = float2(cos(dr), sin(dr)) * 1e-5;
+    float a = y.y;
+    float3 f = r < .16 ? rgb(0xffe0b0) : a < .3 ? rgb(0x7aa2f7) : a < .52 ? rgb(0xbb9af7) : a < .68 ? rgb(0x2ac3de) : a < .84 ? rgb(0xff9e64) : a < .94 ? rgb(0xf7768e) : rgb(0x9ece6a);
+    t.farbe = f * (.26 + .85 * g + .30 * y.w * y.w) * (.75 + .25 * sin(zeit * (.6 + y.z) + 60 * y.w)) * smoothstep(1.1, .7, r) * (kern ? .30 : .72);
+    // Mauszeiger wirbelt die Zeichen auf
+    float2 v = t.ort - maus; float d = length(v); t.ort += float2(-v.y, v.x) / (d + .001) * .05 * exp(-d * d * 60) * smoothstep(0, .08, d);
+    return t;
+}

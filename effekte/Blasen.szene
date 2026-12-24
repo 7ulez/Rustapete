@@ -1,0 +1,17 @@
+// effekt
+// partikel: 110
+Teil teil(uint id, float4 z) {
+    Teil t = (Teil)0;
+    if (zuviel(id)) return t;
+    float4 y = zufall4(id + 300);
+    float s = frac(z.y + zeit * (.018 + .035 * y.x));
+    float g = .006 + .034 * z.w * z.w * z.w;
+    t.ort = float2((z.x - .5) * (seiten + .1) + (.02 + .02 * y.z) * sin(zeit * (.3 + .4 * y.y) + 30 * y.z), -.56 + 1.12 * s) + maus * (.02 + 1.6 * g);
+    float2 weg = t.ort - maus; float d = length(weg); t.ort += weg / (d + .001) * .07 * exp(-d * d * 60);
+    t.groesse = g;
+    t.form = 2;
+    float3 f = .72 + .28 * cos(TAU * (float3(0, .33, .67) + y.w + zeit * .05 + s));
+    t.farbe = f * .55 * smoothstep(0, .06, s) * smoothstep(1, .92, s);
+    t.deckung = .16 * smoothstep(0, .06, s) * smoothstep(1, .92, s);
+    return t;
+}

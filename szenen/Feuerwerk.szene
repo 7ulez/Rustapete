@@ -1,0 +1,90 @@
+// Feuerwerk über einer Stadt am Wasser
+// partikel: 36000
+static const float WASSER = -.22;
+struct Schuss { float2 ort; float s; float3 farbe; float3 zweite; float art; };
+Schuss schuss(uint b) {
+    float4 g = zufall4(b + 77);
+    float takt = 4.4 + 2.4 * g.x, u = zeit / takt + g.y * 9;
+    float4 r = zufall4(b * 131 + uint(floor(u)) * 17 + 5);
+    Schuss k;
+    k.s = frac(u) * takt;
+    k.ort = float2((r.x - .5) * seiten * .86, .04 + .32 * r.y);
+    uint f = uint(r.z * 6);
+    k.farbe = f == 0 ? rgb(0xff4f6d) : f == 1 ? rgb(0x59c8ff) : f == 2 ? rgb(0xffc44d) : f == 3 ? rgb(0x7dff9a) : f == 4 ? rgb(0xc07bff) : rgb(0xff8a3c);
+    k.zweite = f % 2 == 0 ? rgb(0xffe9b8) : rgb(0xff9ad8);
+    k.art = r.w;
+    return k;
+}
+float fenster(float2 q, float s) {
+    float2 i = floor(q), f = frac(q);
+    return step(.72, zufall(i + s)) * step(.25, f.x) * step(f.x, .75) * step(.25, f.y) * step(f.y, .7);
+}
+float3 himmel(float2 p) {
+    float3 c = lerp(rgb(0x1c1740), rgb(0x050616), smoothstep(-.25, .45, p.y));
+    c += rgb(0xff8a5c) * .10 * exp(-9 * max(p.y - WASSER, 0));
+    c += sterne(p, 26, .35) * smoothstep(-.05, .2, p.y) * .7;
+    float rauch = wolken(p * 3 + float2(zeit * .02, 0), 4);
+    [loop] for (uint b = 0; b < 9; b++) {
+        Schuss k = schuss(b); float e = k.s - 1.3;
+        if (e > 0) c += k.farbe * exp(-e * 1.3) * smoothstep(0, .25, e) * exp(-5.5 * length(p - k.ort)) * (.32 + .9 * rauch * rauch);
+    }
+    [loop] for (int n = 0; n < 2; n++) {
+        float x = (p.x + n * 3.3) * (n ? 13 : 19), i = floor(x);
+        float h = WASSER + (n ? .02 + .10 * pow(zufall(float2(i, 4)), 2) : .05 + .17 * pow(zufall(float2(i, 9)), 2));
+        if (p.y < h && frac(x) > .04) {
+            c = n ? rgb(0x05060f) : rgb(0x0f1026);
+            c += rgb(0xffcf87) * (n ? .55 : .28) * fenster(float2(frac(x) * (n ? 7 : 5) + i * 9, p.y * (n ? 95 : 120)), n);
+        }
+    }
+    return c;
+}
+float3 hintergrund(float2 uv, float2 p) {
+    p.x += maus.x * .02;
+    if (p.y > WASSER) return himmel(p);
+    float t = WASSER - p.y;
+    float w = rauschen(float2(p.x * 8 / (t * 3 + .2), t * 150 / (t + .3) + zeit)) - .5;
+    return himmel(float2(p.x + w * .06 * (t * 2 + .06), WASSER + t + abs(w) * .05 * smoothstep(0, .1, t))) * (.55 - .7 * t);
+}
+Teil teil(uint id, float4 z) {
+    Teil t = (Teil)0;
+    bool spiegel = id % 2; uint n = id / 2;
+    z = zufall4(n + 11);
+    Schuss k = schuss(n % 9);
+    float2 o, ri = float2(0, 1); float3 f; float g = .0028;
+    float e = k.s - 1.3;
+    if (e < 0) {
+        if (n / 9 > 70) return t;
+        float q = k.s / 1.3 - z.x * .16;
+        if (q < 0) return t;
+        q = 1 - (1 - q) * (1 - q);
+        o = lerp(float2(k.ort.x * .9, WASSER), k.ort, q) + (z.yz - .5) * .006 * z.x;
+        f = rgb(0xffd9a0) * (1 - z.x) * 1.4;
+    } else {
+        float w = z.x * TAU, y = 2 * z.y - 1, r = sqrt(1 - y * y);
+        float2 d = float2(cos(w) * r, y);
+        bool weide = k.art > .62 && k.art <= .84;
+        if (k.art > .84) { d = drehen(float2(cos(w), sin(w) * .35), k.ort.x * 3); if (z.w < .4) d = float2(cos(w) * r, y) * .45; }
+        float v = (.40 + .12 * frac(k.art * 7)) * (.88 + .12 * z.z) * (weide ? .75 : 1);
+        float zug = weide ? 1.4 : 2.0;
+        // Jedes Teilchen zieht eine kurze Spur aus versetzten Nachbarn.
+        float alt = max(e - frac(z.w * 17) * (weide ? .55 : .20), 0);
+        o = k.ort + d * v * (1 - exp(-zug * alt)) / zug - float2(0, (weide ? .042 : .028) * alt * alt);
+        ri = d * v * exp(-zug * alt) - float2(0, .07 * alt);
+        float leben = weide ? 3.6 : 2.5;
+        float a = exp(-e * (weide ? .7 : 1.0)) * smoothstep(leben, leben * .55, e) * (1 - frac(z.w * 17) * .8);
+        a *= 1 - smoothstep(.9, 1.8, e) * .7 * step(.5, frac(zeit * 1.5 + z.z * 9));
+        f = (weide ? rgb(0xffcf6b) : lerp(k.farbe, k.zweite, step(.75, z.z))) * a * 2.6;
+        f = lerp(f, a * 1.6, exp(-e * 5));
+        g = .0034 * (1 - .5 * frac(z.w * 17));
+    }
+    if (o.y < WASSER) return t;
+    if (spiegel) {
+        o.y = 2 * WASSER - o.y; float tief = WASSER - o.y;
+        o.x += .012 * sin(o.y * 160 + zeit * 2.5) * (tief * 3 + .1);
+        f *= .32; g *= 1.3;
+    }
+    t.ort = o - float2(maus.x * .02, 0);
+    t.strecke = normalize(ri + 1e-5) * min(length(ri) * .016, .008);
+    t.groesse = g; t.farbe = f;
+    return t;
+}

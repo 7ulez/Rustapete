@@ -1,0 +1,118 @@
+// Ein Wal aus Quelltext zieht mit seinem Kalb durch den Nachthimmel
+// partikel: 6000
+// text: use std::collections::HashMap;   // everything starts somewhere
+// text: pub async fn dream(world: &mut World) -> Result<Light> {
+// text:     let mut ideas = HashMap::new();
+// text:     for (i, spark) in world.sparks().enumerate() {
+// text:         ideas.insert(i, spark.ignite(0.42)?);   // warm up
+// text:     }
+// text:     while let Some(bug) = world.next_bug().await {
+// text:         match bug.kind { Kind::Moth => bug.set_free(), _ => fix(bug) }
+// text:     }
+// text:     Ok(ideas.into_values().sum())
+// text: }
+// text: def fib(n): return n if n < 2 else fib(n - 1) + fib(n - 2)
+// text: SELECT star, mass FROM sky WHERE mass > 1.4 ORDER BY age;
+// text: const loop = async () => { await tick(16); render(scene); loop(); }
+// text: git commit -m "make it work, make it right, make it fast"
+// text: #include <stdio.h>   int main(void) { puts("hello, world"); }
+// text: struct Node { value: u64, next: Option<Box<Node>>, seen: bool }
+// text: if (coffee.empty()) { throw new Error("418 I am a teapot"); }
+// text: let answer = 6 * 7;   // do not touch, nobody knows why it works
+// text: export default function App() { return "still compiling"; }
+// text: cargo test --release && git push origin main   # friday 17:59
+float hoch(float u) { return .135 * (u < .32 ? sqrt(saturate(1 - pow(abs(1 - u / .32), 2.4))) : lerp(1, .095, pow(saturate((u - .32) / .68), 1.15))); }
+float rueck(float u, float t) { return .40 * pow(saturate(u), 2.3) + .034 * u * sin(t * .8 - u * 2.6) + .008 * sin(t * .8); }
+// q: Kopf bei 0, Schwanz bei .86; gibt Farbe und Deckung, d = ungefährer Abstand
+float4 wal(float2 q, float px, float t, out float d) {
+    const float L = .86; float u = q.x / L; float4 o = 0; d = 1;
+    if (u < -.6 || u > 1.7 || q.y < -.7 || q.y > 1) return 0;
+    float us = clamp(u, 0, 1), m = rueck(us, t), st = (rueck(min(us + .01, 1), t) - rueck(max(us - .01, 0), t)) / (.02 * L);
+    float k = sqrt(1 + st * st), h = max(hoch(us), 1e-4), v = (q.y - m) / (h * k);
+    d = u < 0 ? length(float2(q.x, q.y - m)) : max(abs(q.y - m) / k - h, 0);
+    
+    // Fluke
+    float s1 = (rueck(1, t) - rueck(.97, t)) / (.03 * L); float2 r = normalize(float2(1, s1)), f = q - float2(L * .985, rueck(1, t));
+    float a = dot(f, r), b = dot(f, float2(-r.y, r.x)) / (.82 + .18 * sin(t * .8 - 2.6)), ab = abs(b);
+    d = lerp(d, length(f), smoothstep(.75, 1, u));
+    float vor = -.012 + 1.05 * pow(ab, 1.25) * 1.6, hin = .052 + .42 * ab - .035 * exp(-ab * 60);
+    float fl = max(vor - a, a - hin) * .7; fl = max(fl, ab - .20);
+    if (fl < px) {
+        float3 c = lerp(rgb(0x0b2145), rgb(0x1c5a86), saturate(ab * 5));
+        c += code(float2(ab / .0052, a / .0104 + 30), px / .0104) * lerp(1, rgb(0x66e0ff), .55) * .75 + rgb(0x7fe9ff) * .5 * smoothstep(.008, 0, -fl);
+        o = float4(c, smoothstep(px, -px, fl));
+    }
+    d = min(d, max(fl, 0));
+    if (u > 0 && u < 1 && abs(v) < 1) {
+        float nz = sqrt(1 - v * v), bauch = smoothstep(-.18, -.34, v + .12 * sin(u * 5)) * smoothstep(.72, .5, u);
+        float3 c = lerp(rgb(0x0a1a3c), rgb(0x17497a), saturate(v * .6 + .45)) * (.35 + .8 * nz);
+        float zeilen = 20 * exp2(floor(log2(max(u < .32 ? 1 : h / .135, .08)) + .5)), eh = h * PI / zeilen;
+        float2 g = float2(q.x * k / .0106, (.5 - asin(v) / PI) * zeilen);
+        float3 z = code(g + float2(0, 40), px / eh / max(nz, .35));
+        float welle = .55 + .6 * pow(.5 + .5 * sin(u * 9 + t * 1.1), 3);
+        c += z * lerp(1, rgb(0x6fd8ff), .5) * (1 - bauch) * (.25 + .95 * nz) * welle;
+        // Heller Bauch mit Furchen
+        float furche = smoothstep(.25, .5, abs(frac(asin(v) * 9) - .5));
+        c = lerp(c, rgb(0xa8c8e8) * (.28 + .5 * nz) * (.55 + .45 * furche), bauch * .85);
+        c += rgb(0x8ff0ff) * pow(1 - nz, 3) * (v > 0 ? .75 : .3);
+        // Maul und Auge
+        float maul = -.30 + .55 * pow(saturate(u / .19), 2) * .4 - .05 * sin(u * 30) * step(u, .2);
+        c *= 1 - .75 * smoothstep(.035, .01, abs(v - maul)) * step(u, .195);
+        float2 au = float2((u - .205) * L, (v + .10) * h); float e = length(au);
+        c = lerp(c, rgb(0x03060f), smoothstep(.0105, .0095, e)); c += rgb(0xffd28a) * (smoothstep(.0095, .0085, e) * smoothstep(.0045, .006, e) * .8) + smoothstep(.0028, .0014, length(au - float2(-.0025, .003)));
+        o = lerp(float4(c, 1), o, o.a * step(1, u)); o.a = 1;
+    }
+    // Brustflosse schlägt langsam
+    float2 n = drehen(q - float2(L * .30, rueck(.30, t) - .085), 1.02 + .30 * sin(t * .8 + .8)); float l = n.x / .27;
+    float bf = l > 0 && l < 1 ? abs(n.y + .05 * l * l) - .036 * pow(sin(PI * pow(l, .55)), .8) : length(l < 0 ? n : n - float2(.27, -.05));
+    if (bf < px) {
+        float3 c = rgb(0x0d2a55) * (1 + l) + code(float2(n.x / .0055, n.y / .011 + 60), px / .011) * lerp(1, rgb(0x6fd8ff), .5) * .8 + rgb(0x8ff0ff) * .55 * smoothstep(.006, 0, -bf);
+        o = lerp(o, float4(c, 1), smoothstep(px, -px, bf));
+    }
+    d = min(d, max(bf, 0));
+    return o;
+}
+float2 ort() { return float2(-.56 + .02 * sin(zeit * .11), -.19) + maus * .03; }
+float3 hintergrund(float2 uv, float2 p) {
+    float px = 1 / groesse.y;
+    float3 c = lerp(rgb(0x1b1446), rgb(0x03040f), smoothstep(-.45, .42, p.y));
+    float2 n = drehen(p, -.5);
+    float band = exp(-pow(abs(n.y - .12) * 3.6, 2)), w = wolken(n * float2(2.2, 4) + 5, 6);
+    c += band * (rgb(0x3b2fa0) * w * .9 + rgb(0x1fa6b8) * pow(w, 3) * 1.6 + rgb(0xd860b0) * pow(wolken(n * 3 + 30, 5), 4) * 2);
+    c += sterne(p + maus * .004, 46, .5 + .4 * band) + sterne(p * 1.7 + 3, 60, .5) * .6;
+    // Polarlicht aus Zeichen
+    float v = p.y - .26 - .07 * sin(p.x * 5 + zeit * .12) - .05 * wolken(float2(p.x * 3 - zeit * .03, 2), 3);
+    if (v > 0) c += lerp(rgb(0x2dffb0), rgb(0x7a5cff), saturate(v * 5)) * exp(-v * 11) * (.10 + .22 * pow(rauschen(float2(p.x * 42 + zeit * .3, 1)), 2)) * smoothstep(0, .02, v);
+    float d1, d2; float t = zeit;
+    float2 k = (p - ort() - float2(1.075, .035 + .012 * sin(zeit * .4))) / .36;
+    float4 kalb = wal(k, px / .36, t * 1.5 + 2, d2), gross = wal(p - ort(), px, t, d1);
+    c += rgb(0x38b8ff) * (.30 * exp(-d1 * 20) * (1 - gross.a) + .22 * exp(-d2 * 12) * (1 - kalb.a));
+    c = lerp(c, kalb.rgb, kalb.a); c = lerp(c, gross.rgb, gross.a);
+    // Wolkenmeer
+    [loop] for (int i = 0; i < 4; i++) {
+        float y = -.315 - i * .052, x = p.x * (1.5 - i * .15) + zeit * (.004 + .005 * i) + i * 7 + maus.x * .03 * i;
+        float kante = y + .11 * (wolken(float2(x * 2.2, i * 3.1), 5) - .4), e = kante - p.y;
+        float3 f = lerp(rgb(0x4c4fb0), rgb(0x141238), saturate(e * 9)) * (1 - i * .17) + rgb(0x7fc4ff) * .35 * exp(-max(e, 0) * 60);
+        c = lerp(c, f, smoothstep(-.006, .012, e) * .93);
+    }
+    return c;
+}
+Teil teil(uint id, float4 z) {
+    Teil t = (Teil)0;
+    uint zs[8] = { 123, 125, 59, 40, 41, 60, 62, 61 };
+    if (id < 1700) {
+        // Fontäne aus Zeichen am Blasloch
+        float s = frac(z.x + zeit * (.10 + .05 * z.y)), w = (z.z - .5) * 1.1;
+        t.ort = ort() + float2(.155 + sin(w) * s * .26 + .02 * s * sin(zeit + 30 * z.w), .125 + s * .42 * cos(w) - s * s * .20);
+        t.form = zs[id % 8]; t.groesse = .0028 + .0030 * z.w; t.strecke = float2(cos(6 * z.y), sin(6 * z.y)) * 1e-5;
+        t.farbe = lerp(rgb(0xd8fbff), rgb(0x4aa0ff), s) * .75 * (1 - s) * smoothstep(0, .06, s);
+    } else {
+        // Leuchtspur hinter dem Wal
+        float s = frac(z.x + zeit * (.012 + .012 * z.y));
+        t.ort = float2(-.85 + 1.75 * s, -.34 + .42 * z.z + .55 * pow(s, 2.2) * z.w + .015 * sin(zeit * .5 + 40 * z.w)) + maus * .04 * z.w;
+        bool b = id % 4 == 0; t.form = b ? zs[id / 4 % 8] : 0; t.groesse = b ? .0045 : .0009 + .0012 * z.y;
+        t.farbe = lerp(rgb(0x59d0ff), rgb(0xc08bff), z.w) * (b ? .28 : .6) * sin(PI * s) * (.4 + .6 * sin(zeit * (1 + z.y) + 40 * z.x));
+        t.farbe = max(t.farbe, 0);
+    }
+    return t;
+}

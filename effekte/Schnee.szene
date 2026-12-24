@@ -1,0 +1,13 @@
+// effekt
+// partikel: 2600
+Teil teil(uint id, float4 z) {
+    Teil t = (Teil)0;
+    if (zuviel(id)) return t;
+    float nah = pow(z.w, 7), v = .03 + .05 * z.z + .15 * nah;
+    float2 o = float2(z.x + .012 * sin(zeit * (.4 + z.z) + 50 * z.w) + zeit * v * .14 + maus.x * (.01 + .08 * nah), z.y - zeit * v);
+    t.ort = (frac(o) - .5) * float2(seiten + .1, 1.1);
+    t.groesse = .0014 + .0022 * z.z + .014 * nah;
+    t.deckung = nah > .3 ? .35 : .5 + .4 * z.z;
+    t.farbe = rgb(0xf4f8ff) * t.deckung;
+    return t;
+}

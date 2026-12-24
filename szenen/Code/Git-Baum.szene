@@ -1,0 +1,75 @@
+// Weltenbaum aus Commits: jeder Ast ist ein Branch, die Blätter sind Hashes
+// partikel: 120000
+float3 zweigfarbe(uint k) { k %= 6; return k == 0 ? rgb(0xff9e64) : k == 1 ? rgb(0x7aa2f7) : k == 2 ? rgb(0xbb9af7) : k == 3 ? rgb(0x9ece6a) : k == 4 ? rgb(0x2ac3de) : rgb(0xf7768e); }
+float boden(float x) { return -.335 - .10 * x * x + .025 * rauschen(float2(x * 5, 2)) + .006 * rauschen(float2(x * 40, 2)); }
+float3 hintergrund(float2 uv, float2 p) {
+    float3 c = lerp(rgb(0x1d2350), rgb(0x05060f), smoothstep(-.35, .5, p.y));
+    float2 m = p - float2(.02 - maus.x * .02, .20); float d = length(m);
+    c += rgb(0x6a5cff) * .20 * exp(-3 * d) + rgb(0xff8fb0) * .16 * exp(-7 * abs(p.y + .30));
+    c = lerp(c, lerp(rgb(0x3c437e), rgb(0x59619e), wolken(m * 14, 4)), smoothstep(.262, .260, d) * .55);
+    c += rgb(0x9fb0ff) * .20 * exp(-60 * abs(d - .261));
+    c += sterne(p + maus * .006, 34, .5) * smoothstep(.255, .27, d);
+    [loop] for (int k = 0; k < 3; k++) {
+        float x = p.x + k * 3.1 + maus.x * .02 * k;
+        float h = -.20 - .045 * k + .11 * rauschen(float2(x * 2.6, k)) + .03 * rauschen(float2(x * 9, k + 4));
+        c = lerp(c, lerp(rgb(0x2a2f66), rgb(0x0f1230), k / 2.0), smoothstep(.0012, -.0012, p.y - h));
+    }
+    float b = boden(p.x);
+    c = lerp(c, rgb(0x04050c) + rgb(0x3a2f7a) * .35 * exp(-(b - p.y) * 26), smoothstep(.001, -.001, p.y - b));
+    return c;
+}
+Teil teil(uint id, float4 z) {
+    Teil t = (Teil)0;
+    float4 y = zufall4(id + 400000);
+    if (id < 2600) {
+        // Fallende Hashes
+        float s = frac(z.y + zeit * (.010 + .018 * z.z));
+        t.ort = float2((z.x - .5) * 1.8 + .03 * sin(zeit * .4 + 20 * z.w + s * 9), .42 - .85 * s) + maus * .03 * z.w;
+        t.form = z.z < .62 ? 48 + uint(z.w * 10) : 97 + uint(z.w * 6);
+        t.groesse = .0045 + .005 * y.x * y.x; float w = .8 * sin(zeit * (.5 + y.y) + 30 * y.z);
+        t.strecke = float2(cos(w), sin(w)) * 1e-5;
+        t.farbe = lerp(rgb(0xff9ec0), rgb(0xffd9a0), y.w) * .65 * smoothstep(0, .1, s) * smoothstep(1, .8, s);
+        return t;
+    }
+    // Wurzeln: der gleiche Baum, flach nach unten gespiegelt
+    bool wurzel = id % 9 == 0;
+    uint tief = wurzel ? 5 : 10;
+    float ziel = pow(z.x, wurzel ? 1 : .62) * tief;
+    float2 o = float2(.0, -.345); float w = PI / 2, lang = wurzel ? .13 : .175, dick = wurzel ? .010 : .029, weg = 0;
+    uint pfad = 1; float2 ri = float2(0, 1);
+    [loop] for (uint k = 0; k < tief; k++) {
+        float4 h = zufall4(pfad * 71 + (wurzel ? 7 : 3));
+        float dreh = k == 0 ? 0 : ((pfad & 1) ? 1 : -1) * (k < 3 ? .50 + .28 * h.x : .28 + .42 * h.x);
+        // Äste streben nach außen, damit die Krone breit wird
+        w += dreh + (k > 1 ? (w > PI / 2 ? .07 : -.07) : 0) + .012 * k * sin(zeit * .5 + k * .7 + h.y * 6);
+        float l = lang * (.8 + .4 * h.z);
+        ri = float2(cos(w), sin(w));
+        if (wurzel) ri = float2(cos(w) * 1.7, -abs(sin(w)) * .34);
+        float a = saturate(ziel - k);
+        o += ri * l * a; weg += l * a;
+        if (ziel <= k + 1) { dick = lerp(dick, dick * .70, a); break; }
+        lang *= .835; dick *= .70;
+        pfad = pfad * 2 + (zufall4(id * 13 + k * 977).x > .5 ? 1 : 0);
+    }
+    float2 n = normalize(float2(-ri.y, ri.x));
+    float q = (y.x + y.y - 1);
+    float stufe = floor(ziel), rest = ziel - stufe;
+    float3 f = zweigfarbe(stufe < 2 ? 0 : pfad >> max(int(stufe) - 3, 0));
+    if (!wurzel && stufe >= 7 && y.z < .62) {
+        // Laub aus Zeichen
+        float2 a = (y.xy - .5) * .062; t.ort = o + a;
+        t.form = y.w < .6 ? 48 + uint(y.w * 16) : 97 + uint((y.w - .6) * 15);
+        t.groesse = .0036 + .0062 * y.z * y.z; float d = sin(zeit * .8 + 40 * y.w) * .5; t.strecke = float2(cos(d), sin(d)) * 1e-5;
+        t.farbe = lerp(rgb(0xff7fae), rgb(0xffd0a0), y.x) * (.22 + .5 * y.y) * (.8 + .2 * sin(zeit * 1.3 + 60 * y.z));
+    } else {
+        t.ort = o + n * q * dick * (1 + .7 * exp(-weg * 14) * (wurzel ? 0 : 1));
+        float puls = exp(-frac(weg * 1.5 - zeit * .16 + (pfad % 3) * .13) * 9);
+        float kante = .35 + .65 * (1 - q * q);
+        t.groesse = .0012 + .0016 * y.z + dick * .04;
+        t.farbe = f * (.20 + .95 * puls) * kante * (wurzel ? .8 : 1);
+        // Commits: Ringe an jeder Gabelung
+        if (rest < .012 && stufe > 0) { t.ort = o; t.form = 2; t.groesse = .0085 * pow(.86, stufe); t.farbe = lerp(f, 1, .4) * .5; }
+    }
+    t.ort += maus * float2(.010, .006) * weg;
+    return t;
+}

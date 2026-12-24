@@ -1,0 +1,91 @@
+// Nächtliches Meer, dessen Wellen aus Quelltext bestehen
+// partikel: 1500
+// text: use std::collections::HashMap;   // everything starts somewhere
+// text: pub async fn dream(world: &mut World) -> Result<Light> {
+// text:     let mut ideas = HashMap::new();
+// text:     for (i, spark) in world.sparks().enumerate() {
+// text:         ideas.insert(i, spark.ignite(0.42)?);   // warm up
+// text:     }
+// text:     while let Some(bug) = world.next_bug().await {
+// text:         match bug.kind { Kind::Moth => bug.set_free(), _ => fix(bug) }
+// text:     }
+// text:     Ok(ideas.into_values().sum())
+// text: }
+// text: def fib(n): return n if n < 2 else fib(n - 1) + fib(n - 2)
+// text: SELECT star, mass FROM sky WHERE mass > 1.4 ORDER BY age;
+// text: const loop = async () => { await tick(16); render(scene); loop(); }
+// text: git commit -m "make it work, make it right, make it fast"
+// text: #include <stdio.h>   int main(void) { puts("hello, world"); }
+// text: struct Node { value: u64, next: Option<Box<Node>>, seen: bool }
+// text: if (coffee.empty()) { throw new Error("418 I am a teapot"); }
+// text: let answer = 6 * 7;   // do not touch, nobody knows why it works
+// text: export default function App() { return "still compiling"; }
+// text: cargo test --release && git push origin main   # friday 17:59
+static const float HORIZONT = .115;
+float hoehe(float2 v) {
+    float t = zeit * .55;
+    float h = .50 * sin(v.x * .55 + v.y * .35 + t) + .34 * sin(v.x * -.42 + v.y * .85 + t * 1.25 + 1);
+    h += .16 * sin(v.x * 1.5 + v.y * 1.1 - t * 1.6) + .10 * sin(v.x * 2.3 - v.y * 1.9 + t * 2.1);
+    return h * .36;
+}
+float3 himmel(float2 p) {
+    float3 c = lerp(rgb(0x24305f), rgb(0x05060f), smoothstep(HORIZONT, .5, p.y));
+    float2 m = p - float2(.02 - maus.x * .02, .315); float d = length(m);
+    c += rgb(0x9fb8ff) * (.26 * exp(-9 * d) + .13 * exp(-2.6 * d));
+    // Mond, auf dem Zeichen als Krater liegen
+    if (d < .098) {
+        float k = sqrt(1 - d * d / .0096); float2 q = m / (.4 + .6 * k) * float2(90, -45);
+        float3 o = lerp(rgb(0xd9e2ff), rgb(0xf6f3e6), wolken(m * 22, 4)) * (.70 + .3 * k);
+        uint b = buchstabe(int(floor(q.y)) + 40, int(floor(q.x)) + 27 & 63);
+        o *= 1 - .22 * schrift(frac(q), b & 255, 45 / groesse.y);
+        c = lerp(o, c, smoothstep(.0970, .098, d));
+    }
+    c += sterne(p + maus * .005, 36, .55) * smoothstep(.10, .13, d);
+    float w = wolken(float2(p.x * 1.8 + zeit * .006, p.y * 9), 5);
+    return lerp(c, rgb(0x3c4a80) + rgb(0x9fb8ff) * .35 * exp(-7 * d), smoothstep(.50, .85, w) * .55);
+}
+float3 hintergrund(float2 uv, float2 p) {
+    float2 q = p - float2(0, maus.y * .015);
+    if (q.y >= HORIZONT) return himmel(q);
+    float3 d = float3(q.x + maus.x * .05, q.y - HORIZONT, .62);
+    float auge = 1.55, t = (auge - .42) / -d.y, letzt = t, ho = 1;
+    // Strahl bis zur Welle verfolgen
+    float schritt = .84 / -d.y / 26;
+    float3 o; float vor = 1;
+    [loop] for (int i = 0; i < 27; i++) {
+        o = d * t; ho = auge + o.y - hoehe(o.xz);
+        if (ho < 0) { t = lerp(letzt, t, vor / (vor - ho)); break; }
+        letzt = t; vor = ho; t += schritt;
+    }
+    o = d * t;
+    float h = hoehe(o.xz), e = .05;
+    float3 n = normalize(float3(h - hoehe(o.xz + float2(e, 0)), e, h - hoehe(o.xz + float2(0, e))));
+    float3 v = normalize(d);
+    float fres = pow(1 - saturate(dot(n, -v)), 4);
+    float hoch = smoothstep(-.28, .34, h);
+    float3 c = lerp(rgb(0x050a1e), rgb(0x123a66), hoch);
+    float3 r = reflect(v, n);
+    c += lerp(rgb(0x24305f), rgb(0x0a1030), saturate(r.y * 2)) * fres * .9;
+    // Mondspur
+    float glanz = pow(saturate(dot(r, normalize(float3(.02, .32, 1)))), 90);
+    c += rgb(0xe8ecff) * glanz * 1.1;
+    float zeile = .30, w = t / groesse.y / .62 / zeile * (1 + .10 * t);
+    float2 k = float2(o.x / (zeile * .5) + 400, -(o.z + zeit * .22) / zeile + 4000);
+    float3 text = code(k, w * .9);
+    c += text * (.42 + 1.1 * hoch * hoch) * exp(-t * .04);
+    c += rgb(0xbfe8ff) * smoothstep(.27, .40, h) * .30 * (.4 + .6 * rauschen(o.xz * 14));
+    return lerp(c, rgb(0x2c3a70), 1 - exp(-t * .022));
+}
+Teil teil(uint id, float4 z) {
+    Teil t = (Teil)0;
+    // Zeichen lösen sich aus der Gischt und steigen zum Mond
+    float s = frac(z.y + zeit * (.012 + .02 * z.z));
+    float2 a = float2((z.x - .5) * 1.7, -.42 + .45 * z.w), b = float2(.02, .315);
+    float2 o = lerp(a, b, pow(s, 2.2)); o.x += .04 * sin(s * 7 + 20 * z.w) * (1 - s);
+    t.ort = o - maus * float2(.02, 0);
+    t.form = 33 + uint(z.z * 92);
+    t.groesse = (.0055 + .006 * z.w) * (1 - .8 * s);
+    float w = sin(zeit * .6 + 30 * z.x); t.strecke = float2(cos(w), sin(w)) * 1e-5;
+    t.farbe = lerp(rgb(0x7dcfff), rgb(0xfff0d0), s) * .55 * smoothstep(0, .08, s) * smoothstep(1, .85, s);
+    return t;
+}

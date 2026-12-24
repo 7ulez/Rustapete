@@ -1,0 +1,33 @@
+// Aufsteigende Funken über glühender Kohle
+// partikel: 3500
+float3 hintergrund(float2 uv, float2 p) {
+    float2 q = p + maus * float2(.03, .01);
+    float t = zeit * .12;
+    float n = wolken(float2(q.x * 2.2, q.y * 1.6 - t) + wolken(q * 2.5 - float2(0, t * 1.4), 4) * 1.1, 5);
+    float hoch = smoothstep(.45, -.55, p.y);
+    float3 c = lerp(rgb(0x0a0506), rgb(0x1a0a08), uv.y);
+    c += rgb(0xff4a12) * pow(saturate(n * hoch * 1.25), 3.2) * 1.5;
+    c += rgb(0xffb347) * pow(saturate(n * hoch * 1.12 - .12), 7) * 5;
+    float2 k = float2(q.x * 9, (q.y + .5) * 16);
+    float glut = pow(rauschen(k + 3) * .6 + rauschen(k * 2.7) * .4, 2) * (.7 + .3 * sin(zeit * .9 + 20 * rauschen(k * .6)));
+    c += rgb(0xff5a1a) * glut * smoothstep(-.36, -.5, q.y + .03 * rauschen(float2(q.x * 6, 1))) * 1.7;
+    return c;
+}
+Teil teil(uint id, float4 z) {
+    Teil t = (Teil)0;
+    float4 y = zufall4(id + 70000);
+    float tempo = .05 + .13 * y.x, s = frac(z.y + zeit * tempo);
+    float auf = s * (.55 + .75 * y.y);
+    float w1 = zeit * .5 + 12 * y.z, w2 = zeit * .8 + 40 * y.w;
+    float2 o = float2((z.x - .5) * (seiten + .1), -.54 + auf);
+    o.x += (.05 * sin(auf * 9 + w1 * .6 + z.x * 7) + .018 * sin(auf * 26 + w2)) * (.3 + s) + maus.x * .08 * s;
+    float2 weg = o - maus; float d = length(weg); o += weg / (d + .001) * .05 * exp(-d * d * 70);
+    float vx = .05 * 9 * cos(auf * 9 + w1 * .6 + z.x * 7) * .3;
+    t.ort = o;
+    float gross = pow(z.w, 9);
+    t.groesse = (.0011 + .0022 * z.z + .012 * gross) * (1 - .6 * s);
+    t.strecke = float2(vx, 1) * (gross > .2 ? 0 : .0035 + .006 * y.x);
+    float hell = pow(1 - s, 1.4) * smoothstep(0, .04, s) * (.55 + .45 * sin(zeit * (6 + 9 * y.y) + 90 * y.z));
+    t.farbe = lerp(rgb(0xff3c0a), rgb(0xffd27a), pow(1 - s, 2) * (.4 + .6 * y.w)) * hell * (gross > .2 ? .35 : 1.5);
+    return t;
+}

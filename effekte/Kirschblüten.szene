@@ -1,0 +1,20 @@
+// effekt
+// partikel: 260
+Teil teil(uint id, float4 z) {
+    Teil t = (Teil)0;
+    if (zuviel(id)) return t;
+    float4 y = zufall4(id + 800);
+    float nah = pow(z.w, 5), v = .035 + .04 * y.x + .10 * nah;
+    float2 o = float2(frac(z.x + zeit * v * 1.1 + .02 * sin(zeit * .21)), 1 - frac(z.y + zeit * v));
+    t.ort = (o - .5) * float2(seiten + .3, 1.2);
+    t.ort += float2(sin(zeit * (.7 + y.y) + 20 * y.z), .6 * cos(zeit * (.9 + y.z) + 9 * y.x)) * (.018 + .02 * nah) + maus * (.02 + .08 * nah);
+    float2 weg = t.ort - maus; float d = length(weg); t.ort += weg / (d + .001) * .06 * exp(-d * d * 60);
+    float kipp = abs(sin(zeit * (.8 + 1.3 * y.w) + 30 * y.x));
+    float g = .006 + .006 * y.y + .024 * nah, w = zeit * (.3 + .8 * y.z) * (y.x > .5 ? 1 : -1) + 40 * y.w;
+    t.groesse = g * (.28 + .42 * kipp);
+    t.strecke = float2(cos(w), sin(w)) * (g - t.groesse * .55);
+    t.form = 3;
+    t.deckung = nah > .45 ? .75 : .95;
+    t.farbe = lerp(rgb(0xff9fbd), rgb(0xffe0ea), y.z) * (.70 + .30 * kipp) * t.deckung;
+    return t;
+}

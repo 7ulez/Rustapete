@@ -1,0 +1,29 @@
+// Wogendes Meer aus 45000 Lichtpunkten
+// partikel: 45000
+float3 hintergrund(float2 uv, float2 p) {
+    float3 c = lerp(rgb(0x070512), rgb(0x150b2e), smoothstep(0, .55, uv.y));
+    c = lerp(c, rgb(0x05030c), smoothstep(.5, 1.1, uv.y));
+    c += rgb(0x6a3df0) * .22 * exp(-14 * abs(p.y - .09)) * exp(-1.2 * abs(p.x - maus.x * .4));
+    c += rgb(0xff5fa8) * .10 * exp(-28 * abs(p.y - .10));
+    return c + sterne(p + maus * .01, 22, .35) * .5 * smoothstep(.12, .3, p.y);
+}
+Teil teil(uint id, float4 z) {
+    Teil t = (Teil)0;
+    float2 g = float2(id % 300, id / 300);
+    float zt = (g.y + frac(zeit * .35)) / 150;
+    float tiefe = 5.2 - 4.75 * zt;
+    float x = (g.x / 299 - .5) * 9;
+    float2 b = float2(x, tiefe);
+    float h = .22 * sin(b.x * 1.3 + zeit * .55) * cos(b.y * 1.5 + zeit * .4) + .13 * sin(b.x * 2.9 - zeit * .7 + b.y * 2.1) + .16 * (rauschen(b * 1.1 + zeit * .12) - .5);
+    float2 s = float2((x + maus.x * 1.2) / tiefe * .62, .10 + (-.52 - maus.y * .25 + h) / tiefe * .62);
+    float2 weg = s - maus; float d = length(weg);
+    float nah = exp(-d * d * 55);
+    s.y += nah * .035;
+    t.ort = s;
+    t.groesse = .0052 / tiefe + .0006;
+    float k = saturate(h * 1.7 + .5);
+    float3 f = lerp(lerp(rgb(0x3a2bd8), rgb(0x23c8ff), k), rgb(0xff6fb5), smoothstep(.62, 1, k));
+    t.farbe = f * (.25 + 1.1 * k) * smoothstep(5.2, 3.4, tiefe) * smoothstep(0, .03, 1 - zt) + nah * rgb(0xffffff) * .5;
+    if (abs(s.x) > seiten * .52 || s.y < -.52) t.groesse = 0;
+    return t;
+}

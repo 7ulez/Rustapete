@@ -1,0 +1,28 @@
+// Flug durch ein Sternenfeld, die Maus lenkt
+// partikel: 14000
+float3 hintergrund(float2 uv, float2 p) {
+    float2 q = p - maus * .35;
+    float r = length(q), w = atan2(q.y, q.x);
+    float3 c = rgb(0x04050d);
+    float2 k = float2(cos(w), sin(w)) * 1.6;
+    float n = wolken(float2(k.x + k.y * .4, k.y) * 1.3 + float2(0, .4 / (r + .22)) + zeit * .03, 5);
+    c += lerp(rgb(0x2a4bd0), rgb(0xb03bd8), wolken(k + 5 + zeit * .01, 3)) * pow(n, 3) * 1.1 * smoothstep(0, .5, r);
+    c += rgb(0xbfd4ff) * .16 * exp(-13 * r) + rgb(0x5a6cff) * .14 * exp(-4 * r);
+    return c;
+}
+Teil teil(uint id, float4 z) {
+    Teil t = (Teil)0;
+    float s = frac(z.z - zeit * (.05 + .02 * z.w)), tiefe = .06 + 3 * s;
+    float2 o = (z.xy - .5) * float2(seiten, 1) * 5;
+    if (length(o) < .12) o += .2;
+    float2 mitte = maus * .35;
+    float2 a = o / tiefe * .5, b = o / (tiefe + .075) * .5;
+    t.ort = (a + b) * .5 + mitte;
+    t.strecke = (a - b) * .5;
+    float nah = 1 - s;
+    t.groesse = (.0008 + .0026 * z.w * z.w) * (.35 + .9 * nah * nah);
+    float f = frac(z.w * 13);
+    t.farbe = (f < .6 ? rgb(0xdfe8ff) : f < .85 ? rgb(0x7fa8ff) : rgb(0xff9ad8)) * smoothstep(1, .75, s) * smoothstep(0, .03, s) * (.35 + nah);
+    if (abs(t.ort.x) > seiten * .7 || abs(t.ort.y) > .7) t.groesse = 0;
+    return t;
+}

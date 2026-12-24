@@ -1,0 +1,60 @@
+// Der berühmteste Einzeiler der Heimcomputer baut ein endloses Labyrinth
+// partikel: 1400
+// text:     **** 64K BASIC DREAM MACHINE V2 ****
+// text: 
+// text:  65536 BYTES RAM   38911 BYTES FREE
+// text: 
+// text: READY.
+// text: 10 PRINT CHR$(205.5+RND(1));
+// text: 20 GOTO 10
+// text: RUN
+static const float F = .92, HOR = .055, HOCH = .62, AUGE = 3.3;
+float wand(float2 g, out float2 zelle, out float rand) {
+    zelle = floor(g); float2 f = g - zelle - .5; rand = .5 - max(abs(f.x), abs(f.y));
+    // Jede Zelle würfelt ab und zu neu und dreht sich dann um 90 Grad
+    float t = zeit * .11 + zufall(zelle) * 7, k = floor(t), a = zufall(zelle + k * 3.3) < .5 ? 0 : 1, b = zufall(zelle + (k + 1) * 3.3) < .5 ? 0 : 1;
+    float w = PI / 4 + PI / 2 * lerp(a, b, smoothstep(.86, 1, frac(t))); float2 r; sincos(w, r.y, r.x); float l = clamp(dot(f, r), -.7071, .7071); return length(f - r * l) - .085;
+}
+float3 neon(float2 z) { float h = .5 + .5 * sin(z.x * .19 + sin(z.y * .13) * 1.4 - zeit * .22), k = .5 + .5 * sin(z.y * .21 + zeit * .3); return lerp(lerp(rgb(0x4a5cff), rgb(0x36e0ff), k), lerp(rgb(0xff3fb0), rgb(0xa050ff), k), h); }
+float3 schirm(float2 q, float px) {
+    // q: Mitte 0, halbe Größe .30 x .175
+    float2 a = abs(q) - float2(.292, .172) + .02; float d = length(max(a, 0)) + min(max(a.x, a.y), 0) - .02;
+    if (d > 0) return rgb(0x8a7bff) * .34 * exp(-d * 16) * smoothstep(-.26, -.17, q.y);
+    float3 rahmen = rgb(0x8d7dff) * .95, blau = rgb(0x3d31b0) * .95; float3 c = lerp(rahmen, blau, smoothstep(px, -px, kasten(q, 0, float2(.256, .140))));
+    float eh = .0215; float2 g = float2((q.x + .250) / eh * 2 * 1.0, (.130 - q.y) / eh); int z = int(floor(g.y)), s = int(floor(g.x));
+    float tipp = fmod(zeit * 9, 260); uint b = 0; float voll = 0;
+    if (z >= 0 && s >= 0 && s < 46) {
+        int vorher = z < 5 ? 0 : z == 5 ? 10 : z == 6 ? 46 : 64; if (z < 8 && (z < 5 || s < tipp - vorher)) b = buchstabe(z, s) & 255;
+        // Danach füllt das Labyrinth den Schirm
+        if (z >= 8 && z < 13) { int n = (z - 8) * 46 + s; if (n < (tipp - 74) * 3) b = zufall(float2(s, z) + floor(zeit * 9 / 260)) < .5 ? 47 : 92; }
+        float ende = tipp < 74 ? 0 : (tipp - 74) * 3; if (tipp < 74 ? (z == (tipp < 46 ? 5 : tipp < 64 ? 6 : 7) && s == int(tipp < 46 ? clamp(tipp - 10, 0, 28) : tipp < 64 ? clamp(tipp - 46, 0, 10) : clamp(tipp - 64, 0, 3))) : (z - 8) * 46 + s == int(ende)) voll = step(.5, frac(zeit * 1.6)) + step(74, tipp);
+    }
+    c = lerp(c, rgb(0xb8acff), max(schrift(frac(g), b, px / eh), saturate(voll) * step(abs(kasten(q, 0, float2(.256, .140))) , 9) * step(kasten(q, 0, float2(.250, .134)), 0)));
+    c *= .86 + .14 * sin(q.y * 1500); c *= 1.12 - 2.2 * dot(q, q); c += .06 * smoothstep(.03, 0, abs(frac(q.y * .9 + zeit * .05) - .5)); return c;
+}
+float3 hintergrund(float2 uv, float2 p) {
+    float px = 1 / groesse.y; float3 r = float3((p.x - maus.x * .02) / F, (p.y - HOR) / F, 1); float2 o = float2(maus.x * 1.2, zeit * .55);
+    float h = saturate((p.y - HOR) * 2.2); float3 c = lerp(rgb(0x3a1f8a), rgb(0x08061c), smoothstep(0, .6, h)) + rgb(0xff4fb8) * .30 * exp(-h * 13); c += sterne(p, 42, .5) * h * 1.4;
+    c += rgb(0x7060ff) * .14 * exp(-length((p - float2(.02, .29)) * float2(.7, 1)) * 5);
+    float2 q = p - float2(.02, .29 + .006 * sin(zeit * .5)) - maus * .01; { float3 s = schirm(q, px); float in1 = step(max(abs(q.x) - .292, abs(q.y) - .172), 0); c = lerp(c + s * (1 - in1), s, in1); }
+    if (r.y < -.004) {
+        float t = (HOCH - AUGE) / r.y, tb = -AUGE / r.y; float3 dunst = rgb(0x3a1f8a) + rgb(0xff4fb8) * .30; float neb = 1 - exp(-max(t - 5, 0) * .040); float l = length(r.xz); float2 zl; float rand, d = 1; bool da = false, oben = true; float3 k = 0; float schein = 0;
+        [loop] for (int i = 0; i < 56 && t < tb; i++) {
+            float2 g = o + r.xz * t; d = wand(g, zl, rand); if (d < .004) { da = true; break; }
+            schein += .02 * exp(-d * 9); oben = false; t += max(min(d, max(rand, 0) + .012), .012) / l;
+        }
+        float2 g; float3 n;
+        if (da) {
+            g = o + r.xz * t; n = neon(zl); float y = AUGE + r.y * t;
+            if (oben || y > HOCH - .012) k = n * (.55 + .75 * smoothstep(-.02, -.065, d)) + .55 * smoothstep(-.045, -.08, d);
+            else { float x = saturate(y / HOCH); k = n * (.10 + .62 * pow(x, 3) + .22 * exp(-y * 7)); }
+        } else { g = o + r.xz * tb; float dd = wand(g, zl, rand); n = neon(zl); k = rgb(0x0a0820) + n * (.62 * exp(-max(dd, 0) * 6.5)); float2 ku = abs(frac(g + .5) - .5); k += n * .10 * smoothstep(.02, 0, min(ku.x, ku.y)); }
+        // Welle läuft vom Horizont heran
+        k *= .8 + 1.1 * pow(.5 + .5 * sin((g.y - o.y) * .33 + zeit * 1.1), 8); c = lerp(k + n * saturate(schein) * .25, dunst, neb);
+    }
+    return c;
+}
+Teil teil(uint id, float4 z) {
+    Teil t = (Teil)0; float tz = 3.5 + 26 * frac(z.w - zeit * .55 / 26); float s = frac(z.y + zeit * .03 * (1 + z.z)); float3 w = float3((z.x - .5) * 34, .7 + 3.4 * s, tz); t.ort = float2(w.x / tz * F, (w.y - AUGE) / tz * F + HOR);
+    bool b = id % 3 == 0; t.form = b ? (id % 2 ? 47 : 92) : 0; t.groesse = (b ? .055 : .014) / tz * F; t.farbe = lerp(rgb(0x60d8ff), rgb(0xff70d0), z.z) * .75 * sin(PI * s) * smoothstep(3.5, 6, tz) * smoothstep(29, 18, tz); return t;
+}

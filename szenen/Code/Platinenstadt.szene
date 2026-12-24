@@ -1,0 +1,112 @@
+// Leiterbahnen strömen vom Prozessor über die ganze Fläche
+// partikel: 3000
+// text: use std::collections::HashMap;   // everything starts somewhere
+// text: pub async fn dream(world: &mut World) -> Result<Light> {
+// text:     let mut ideas = HashMap::new();
+// text:     for (i, spark) in world.sparks().enumerate() {
+// text:         ideas.insert(i, spark.ignite(0.42)?);   // warm up
+// text:     }
+// text:     while let Some(bug) = world.next_bug().await {
+// text:         match bug.kind { Kind::Moth => bug.set_free(), _ => fix(bug) }
+// text:     }
+// text:     Ok(ideas.into_values().sum())
+// text: }
+// text: def fib(n): return n if n < 2 else fib(n - 1) + fib(n - 2)
+// text: SELECT star, mass FROM sky WHERE mass > 1.4 ORDER BY age;
+// text: const loop = async () => { await tick(16); render(scene); loop(); }
+// text: git commit -m "make it work, make it right, make it fast"
+// text: #include <stdio.h>   int main(void) { puts("hello, world"); }
+// text: struct Node { value: u64, next: Option<Box<Node>>, seen: bool }
+// text: if (coffee.empty()) { throw new Error("418 I am a teapot"); }
+// text: let answer = 6 * 7;   // do not touch, nobody knows why it works
+// text: export default function App() { return "still compiling"; }
+// text: cargo test --release && git push origin main   # friday 17:59
+static const float2 CPU = float2(0, -.135);
+static const float KERN = .118;
+float strecke(float2 p, float2 a, float2 b) { float2 v = p - a, u = b - a; return length(v - u * saturate(dot(v, u) / max(dot(u, u), 1e-9))); }
+float kiste(float2 p, float2 b) { float2 q = abs(p) - b; return length(max(q, 0)) + min(max(q.x, q.y), 0); }
+float3 strom(float n) { return n < .4 ? rgb(0x25e0ff) : n < .7 ? rgb(0x7aa2f7) : n < .88 ? rgb(0xffb13c) : rgb(0xff5fa2); }
+float3 chip(float2 q, float2 b, float n, float px, float3 unten) {
+    float d = kiste(q, b);
+    // Beinchen
+    float2 a = abs(q); float zahn = step(.45, frac(q.y * 95));
+    float3 c = unten;
+    if (a.x > b.x && a.x < b.x + .0085 && a.y < b.y - .004) c = lerp(c, rgb(0xb9a36a) * .8, zahn);
+    c *= 1 - .55 * exp(-max(d, 0) * 90);
+    if (d < 0) {
+        c = lerp(rgb(0x11131c), rgb(0x1d2130), smoothstep(-b.y, b.y, q.y));
+        c += rgb(0x59658f) * .5 * smoothstep(px * 2, 0, abs(d + px));
+        float2 t = (q + float2(b.x * .86, -b.y * .84)) / float2(.0058, -.0116);
+        if (t.x > 0 && t.x < b.x * 1.72 / .0058 && t.y > 0 && t.y < b.y * 1.68 / .0116) c += code(float2(t.x, t.y + floor(n * 60)), px / .0116) * .50;
+        c += rgb(0x3dff9a) * exp(-length(q - b * float2(.84, -.86)) * 500) * (.4 + .6 * step(.5, frac(zeit * (.3 + n) + n * 7)));
+    }
+    return c;
+}
+float3 hintergrund(float2 uv, float2 p) {
+    float px = 1 / groesse.y;
+    p += maus * .012;
+    float3 c = lerp(rgb(0x04121c), rgb(0x07202a), wolken(p * 3, 3));
+    c += rgb(0x0a3a48) * .22 * smoothstep(px * 1.2, 0, min(abs(frac(p.x * 60) - .5), abs(frac(p.y * 60) - .5)) / 60);
+    float2 q = p - CPU;
+    c += rgb(0x1f8fff) * .16 * exp(-4 * length(q));
+    // Vier Sektoren mit je 25 Bahnen: gerade, 45 Grad auffächern, gerade weiter
+    bool quer = abs(q.x) > abs(q.y);
+    [loop] for (int sek = 0; sek < 4; sek++) {
+        float2 k = sek == 0 ? q : sek == 1 ? -q : sek == 2 ? q.yx : -q.yx;
+        if (k.x < KERN * .8) continue;
+        float weit = sek < 2 ? .0275 : .030;
+        [loop] for (int n = -12; n <= 12; n++) {
+            float4 z = zufall4(n + 40 + sek * 53);
+            float v0 = n * .0088, v1 = n * weit, a = KERN + .020 + .010 * (12 - abs(n)) * .55, b = a + abs(v1 - v0);
+            float ende = b + .10 + .62 * z.x;
+            float d = min(min(strecke(k, float2(KERN, v0), float2(a, v0)), strecke(k, float2(a, v0), float2(b, v1))), strecke(k, float2(b, v1), float2(ende, v1)));
+            float au = strecke(k, float2(ende, v1), float2(ende, v1));
+            d = min(d, abs(au - .0052));
+            if (d > .02) continue;
+            float bahn = smoothstep(.0013 + px, .0013, d);
+            float3 f = strom(z.y);
+            float s = k.x + abs(k.y - v0) * .4;
+            float ph = frac(s * 1.4 - zeit * (.10 + .16 * z.z) * (z.w > .3 ? 1 : -1) + z.w * 7);
+            float puls = exp(-ph * 16) + .8 * exp(-frac(ph + .37) * 26);
+            c = lerp(c, f * .20 + rgb(0x14506a) * .5, bahn);
+            c += f * puls * (bahn * 1.5 + .35 * exp(-d * 330));
+        }
+    }
+    // Speicherriegel und Chips
+    [loop] for (int i = 0; i < 14; i++) {
+        float4 z = zufall4(i + 7);
+        float2 o = i < 4 ? float2(-.735 + .10 * (i % 2) , -.11 - .245 * (i / 2)) : i < 8 ? float2(.635 + .10 * (i % 2), -.11 - .245 * ((i - 4) / 2)) : i == 8 ? float2(-.26, .40) : i == 9 ? float2(.30, .41) : i == 10 ? float2(-.29, .17) : i == 11 ? float2(.32, .16) : i == 12 ? float2(-.40, -.29) : float2(.40, -.28);
+        float2 b = i < 8 ? float2(.034, .098) : i < 10 ? float2(.062, .045) : float2(.040, .034);
+        if (kiste(p - o, b) < .06) c = chip(p - o, b, z.x, px, c);
+    }
+    // Prozessor
+    float d = kiste(q, KERN.xx);
+    if (d < .1) {
+        c *= 1 - .6 * exp(-max(d, 0) * 60);
+        float2 r = abs(q); float rand = max(r.x, r.y), lang = min(r.x, r.y);
+        if (d > 0 && d < .011 && lang < KERN - .008) c = lerp(c, rgb(0xd9bd74), step(.45, frac((r.x > r.y ? q.y : q.x) / .0088 + .275 + .5)));
+        if (d < 0) {
+            c = lerp(rgb(0x10121b), rgb(0x232838), smoothstep(-KERN, KERN, q.y + q.x * .4));
+            c += rgb(0x6f7db8) * .6 * smoothstep(px * 2.5, 0, abs(d + px * 2));
+            float innen = kiste(q, .085.xx);
+            if (innen < 0) {
+                c = rgb(0x070912);
+                float2 g = q / .0106, j = floor(g), h = abs(frac(g) - .5);
+                float an = pow(saturate(.5 + .5 * sin(zeit * (.6 + 1.5 * zufall(j)) + 40 * zufall(j + 4) - length(j) * .8)), 4);
+                c += strom(zufall(j + 11)) * (.07 + 1.0 * an) * smoothstep(.44, .36, max(h.x, h.y));
+                float2 s = q / float2(.058, -.116) + float2(1, .5);
+                uint z2[2] = { 123, 125 }; int si = int(floor(s.x));
+                if (si >= 0 && si < 2) { float g2 = schrift(float2(frac(s.x), s.y), z2[si], px / .116); c = lerp(c, rgb(0xeafaff), g2 * .92); }
+            }
+            c += rgb(0x25e0ff) * .55 * exp(-abs(innen) * 260) * (.75 + .25 * sin(zeit * 1.2));
+        }
+    }
+    return 1 - exp(-c * 1.25);
+}
+Teil teil(uint id, float4 z) {
+    Teil t = (Teil)0;
+    t.ort = float2((z.x - .5) * seiten, z.y - .5) + .02 * float2(sin(zeit * .2 + 30 * z.z), cos(zeit * .17 + 30 * z.w)) + maus * .05 * z.w;
+    t.groesse = .0008 + .0016 * z.z * z.z;
+    t.farbe = strom(z.w) * .30 * pow(.5 + .5 * sin(zeit * (.4 + z.z) + 60 * z.x), 3);
+    return t;
+}

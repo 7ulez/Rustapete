@@ -1,0 +1,88 @@
+// Ein Uhrwerk, das Quelltext zermahlt: alle Räder greifen wirklich ineinander
+// partikel: 2600
+// text: use std::collections::HashMap;   // everything starts somewhere
+// text: pub async fn dream(world: &mut World) -> Result<Light> {
+// text:     let mut ideas = HashMap::new();
+// text:     for (i, spark) in world.sparks().enumerate() {
+// text:         ideas.insert(i, spark.ignite(0.42)?);   // warm up
+// text:     }
+// text:     while let Some(bug) = world.next_bug().await {
+// text:         match bug.kind { Kind::Moth => bug.set_free(), _ => fix(bug) }
+// text:     }
+// text:     Ok(ideas.into_values().sum())
+// text: }
+// text: def fib(n): return n if n < 2 else fib(n - 1) + fib(n - 2)
+// text: SELECT star, mass FROM sky WHERE mass > 1.4 ORDER BY age;
+// text: const loop = async () => { await tick(16); render(scene); loop(); }
+// text: git commit -m "make it work, make it right, make it fast"
+// text: #include <stdio.h>   int main(void) { puts("hello, world"); }
+// text: struct Node { value: u64, next: Option<Box<Node>>, seen: bool }
+// text: if (coffee.empty()) { throw new Error("418 I am a teapot"); }
+// text: let answer = 6 * 7;   // do not touch, nobody knows why it works
+// text: export default function App() { return "still compiling"; }
+// text: cargo test --release && git push origin main   # friday 17:59
+static const int RAEDER = 13;
+static const float MODUL = 0.0066;
+static const float4 RAD[RAEDER] = { float4(0.00000, -0.14200, 60, 0.00000), float4(-0.31087, -0.23114, 38, 5.59791), float4(-0.58013, -0.12236, 50, 5.18572), float4(-0.56930, -0.43237, 44, 1.03609), float4(-0.30350, -0.44221, 26, 3.62491), float4(0.30739, -0.21864, 36, 2.40274), float4(0.58648, -0.11706, 54, 2.06337), float4(0.55944, -0.42608, 40, 2.66425), float4(0.33495, -0.41471, 24, 2.11185), float4(0.04346, 0.27152, 66, 5.89287), float4(-0.27025, 0.31561, 30, 5.96204), float4(0.33484, 0.42645, 34, 5.61380), float4(0.29404, 0.13829, 20, 0.28623) }; // Lage, Zähne, Stellung
+static const float TEMPO[RAEDER] = { 1.00000, -1.57895, 1.20000, -1.36364, 2.30769, -1.66667, 1.11111, -1.50000, 2.50000, -0.90909, 2.00000, 1.76471, 3.00000 };
+
+float drehung(int i) { float t = zeit * 1.1; return (floor(t) + smoothstep(.0, .42, frac(t)) * .9 + frac(t) * .1) * .052 * TEMPO[i]; }
+float zahnrad(float r, float w, float n, float m) { return r - n * m * .5 - m * .95 * clamp(cos(w * n) * 1.7, -1, 1); }
+float3 metall(int art) { return art == 0 ? rgb(0xd9a04a) : art == 1 ? rgb(0xb8653c) : rgb(0x8d97ab); }
+float3 hintergrund(float2 uv, float2 p) {
+    float px = 1 / groesse.y; float2 q = p - maus * .012;
+    float3 c = lerp(rgb(0x1a1412), rgb(0x070608), saturate(length(p * float2(.8, 1)) * 1.3));
+    c += rgb(0xff9a3c) * .10 * exp(-3 * length(p - float2(0, -.14)));
+    c += dot(code(float2(q.x * 80 + 64, -q.y * 40 + zeit * .2), px * 40), .33) * rgb(0xff9a4a) * .07;
+    // Große, dunkle Räder dahinter
+    [loop] for (int h = 0; h < 6; h++) {
+        float2 m = float2(-.62 + .27 * h + .03 * sin(h * 9), (h % 2 ? .20 : -.26) + .07 * sin(h * 5)) - maus * .02; float2 v = q - m; float n = 44 + 8 * (h % 3), r = length(v), w = atan2(v.y, v.x) + zeit * (h % 2 ? .02 : -.025), md = .0098, R = n * md * .5;
+        float d = zahnrad(r, w, n, md); float sp = max(abs(r - R * .56) - R * .27, (.5 - abs(frac(w / TAU * 6) - .5)) * TAU / 6 * r * -1 + .5 * TAU / 6 * r - R * .30); d = max(d, -sp);
+        float3 f = rgb(0x4a3322) * (.35 + .25 * pow(.5 + .5 * cos(2 * (atan2(v.y, v.x) - 1)), 4)) * (1 - .3 * h / 6.0) + rgb(0xc98a4a) * .20 * smoothstep(.004, 0, abs(d));
+        c *= 1 - .45 * exp(-max(d, 0) * 40); c = lerp(c, f, smoothstep(px, -px, d));
+    }
+    // Schatten der vorderen Räder
+    float sch = 1; [loop] for (int k = 0; k < RAEDER; k++) { float2 v = q - RAD[k].xy - float2(.010, -.016); sch = min(sch, .28 + .72 * smoothstep(-.012, .026, length(v) - RAD[k].z * MODUL * .5)); } c *= sch;
+    [loop] for (int i = 0; i < RAEDER; i++) {
+        float4 g = RAD[i]; float2 v = q - g.xy; float r = length(v), R = g.z * MODUL * .5; if (r > R + .02) continue;
+        float w0 = atan2(v.y, v.x), w = w0 - g.w - drehung(i), d = zahnrad(r, w, g.z, MODUL); int art = i == 0 ? 0 : i % 3; float3 mt = metall(art);
+        // Speichen; das große Mittelrad ist offen für die Unruh
+        int sz = g.z > 45 ? 6 : 5; float ws = (frac(w / TAU * sz) - .5) * TAU / sz; float arm = abs(ws) * r;
+        float innen = i == 0 ? R * .60 : R * .28, aussen = R * .70; float loch = i == 0 ? r - innen : max(max(innen - r, r - aussen), R * .085 - (TAU / sz * .5 * r - arm)); if (g.z < 30) loch = 1;
+        float form = max(d, -loch);
+        if (form < px) {
+            // Gebürstetes Metall mit wandernden Glanzlichtern
+            float an = pow(abs(cos(w0 - .9 + maus.x)), 10) + .7 * pow(abs(cos(w0 + 1.1)), 18), rille = rauschen(float2(r * 900, 1)) * .5 + rauschen(float2(r * 2600, 5)) * .5;
+            float3 f = mt * (.20 + .13 * rille + .80 * an * (.6 + .5 * rille));
+            float fase = smoothstep(.0045, .0005, -form); f += mt * fase * (.25 + .85 * saturate(dot(v / max(r, 1e-4), normalize(float2(-.5, .8))) * (d > -loch ? 1 : -1)));
+            // Eingravierter Quelltext läuft um den Kranz
+            float bh = R * .20, zl = max(floor(bh / .0145), 1), eh = bh / zl, y = (R * .94 - r) / eh;
+            if (y > 0 && y < zl) { float n = floor(TAU * (R * .84) / (eh * .5) / 64 + .5) * 64; n = max(n, 64); float3 z = code(float2(-w / TAU * n, floor(y) + frac(y) + i * 4), px / eh); f = lerp(f, f * .25, saturate(dot(z, .8))); f += z * rgb(0xffc070) * .85 * (.45 + .55 * sin(w * 2 + zeit * .7 + i)); }
+            f *= 1 - .5 * smoothstep(.004, 0, abs(r - R * .725)) - .4 * smoothstep(.003, 0, abs(r - R * .955));
+            c = lerp(c, f, smoothstep(px, -px, form));
+        }
+        // Rubinlager
+        float nr = i == 0 ? .0 : min(R * .16, .020); if (r < nr * 1.5) {
+            float3 f = lerp(rgb(0xffd890), rgb(0x7a4a1c), smoothstep(-nr, nr, v.x * .5 - v.y)); f = lerp(f, rgb(0xe0184a) * (.45 + .9 * smoothstep(nr, 0, length(v - nr * float2(.2, -.3)))), smoothstep(nr + px, nr - px, r)); f += smoothstep(nr * .28, nr * .1, length(v - nr * float2(-.35, .4))); c = lerp(c, f, smoothstep(nr * 1.5, nr * 1.5 - px * 2, r));
+        }
+    }
+    // Unruh in der Mitte: schwingt, die Spirale atmet
+    float2 v = q - RAD[0].xy; float r = length(v), w = atan2(v.y, v.x), sw = 1.5 * sin(zeit * 3.4); const float U = .100;
+    if (r < .125) {
+        c = lerp(c, rgb(0x140c10) + rgb(0xff8a3c) * .35 * exp(-r * 24), smoothstep(.119, .117, r) * .85);
+        float a = w - sw, arm = abs(sin(a * 1.5)) * r * .66; float u = min(max(abs(r - U) - .007, 0), max(arm - .0035, r - U)); 
+        float gz = pow(abs(cos(w - .9)), 8); c = lerp(c, rgb(0xffcf7a) * (.35 + .9 * gz), smoothstep(px, -px, u - .0004));
+        float zug = 30 + 5 * sin(zeit * 3.4), sp = abs(frac(r * zug * 5 - w / TAU) - .5) / (zug * 5); c += rgb(0x7fd8ff) * smoothstep(.0011, .0003, abs(.5 / (zug * 5) - sp)) * smoothstep(.062, .058, r) * smoothstep(.012, .016, r) * .9;
+        float puls = .6 + .4 * cos(zeit * 6.8); c = lerp(c, rgb(0xff2a5c) * 1.1, smoothstep(.0125, .0115, r)); c += rgb(0xff5a50) * puls * .5 * exp(-r * 42) + smoothstep(.004, .001, length(v - float2(-.004, .005)));
+    }
+    return c;
+}
+Teil teil(uint id, float4 z) {
+    Teil t = (Teil)0;
+    // Späne fliegen dort, wo die Räder greifen
+    int i = 1 + id % (RAEDER - 1); int j = i == 1 || i == 5 || i == 9 ? 0 : i < 5 ? (i == 2 ? 1 : i == 3 ? 2 : 1) : i < 9 ? (i == 6 ? 5 : i == 7 ? 6 : 5) : 9;
+    float2 a = RAD[i].xy, b = RAD[j].xy, e = lerp(a, b, RAD[i].z / (RAD[i].z + RAD[j].z)); float s = frac(z.x + zeit * (.16 + .2 * z.y)), w = z.z * TAU; float l = s * (1.2 + z.w);
+    t.ort = e + float2(cos(w), sin(w)) * l * .055 * (.3 + z.w) + float2(0, -.09 * l * l); bool b1 = id % 3 == 0; uint zs[6] = { 59, 123, 125, 40, 48, 49 };
+    t.form = b1 ? zs[id / 3 % 6] : 0; t.groesse = b1 ? .0042 : .0007 + .0012 * z.w; float k = w + zeit * 2; t.strecke = b1 ? float2(cos(k), sin(k)) * 1e-5 : float2(cos(w), sin(w)) * .003 * (1 - s);
+    t.farbe = lerp(rgb(0xffe6a0), rgb(0xff5a1c), s) * (1 - s) * (b1 ? .8 : 1.3); return t;
+}

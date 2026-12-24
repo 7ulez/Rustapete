@@ -1,0 +1,69 @@
+// Ringplanet, die Ringe bestehen aus 70000 Eisbrocken
+// partikel: 70000
+static const float R = .20;
+static const float3 LICHT = normalize(float3(-.75, .35, -.55));
+float neigung() { return .36 + maus.y * .25; }
+float2 lage() { return maus * -.02; }
+float mass() { return min(1, seiten * .72); }
+float ringe(float r) {
+    float d = smoothstep(1.28, 1.42, r) * smoothstep(2.42, 2.36, r);
+    d *= 1 - .92 * smoothstep(.03, .015, abs(r - 2.03));
+    return d * (.35 + .65 * rauschen(float2(r * 26, 1))) * (r < 1.6 ? .45 : 1);
+}
+float3 hintergrund(float2 uv, float2 p) {
+    float3 c = lerp(rgb(0x04050c), rgb(0x0c0a18), uv.y);
+    c += rgb(0x3a2a68) * pow(wolken(p * 1.8 + 9, 5), 3) * .8 + rgb(0x7a3a30) * pow(wolken(p * 1.4 + 31, 5), 4) * .8;
+    c += sterne(p + maus * .008, 30, .55);
+    float2 q = drehen((p - lage()) / mass(), -.32) / R;
+    float d = length(q);
+    c += rgb(0xe8b070) * .10 * exp(-3.5 * max(d - 1, 0)) * smoothstep(1.2, -1.2, q.x);
+    float rand = 1.5 / groesse.y / R / mass();
+    if (d < 1 + rand) {
+        float3 n = float3(q, -sqrt(saturate(1 - d * d)));
+        float s, k; sincos(neigung(), s, k);
+        // In die Lage des Planeten drehen: Bänder folgen dem Breitengrad.
+        float3 a = float3(n.x, n.y * k - n.z * s, n.z * k + n.y * s);
+        float laenge = atan2(a.x, -a.z) + zeit * .03;
+        float b = a.y * 7 + .22 * (wolken(float2(laenge * 3, a.y * 12), 4) - .5);
+        float band = rauschen(float2(b * 1.7, 3)) * .65 + rauschen(float2(b * 5, 7)) * .35;
+        float3 f = lerp(rgb(0xb98452), rgb(0xf3d9a8), band);
+        f = lerp(f, rgb(0x8d6a5a), smoothstep(.75, 1, abs(a.y)));
+        float l = saturate(dot(n, LICHT) * 1.15 + .08);
+        // Schatten der Ringe
+        float3 li = float3(LICHT.x, LICHT.y * k - LICHT.z * s, LICHT.z * k + LICHT.y * s);
+        float weg = -a.y / li.y;
+        if (weg > 0) l *= 1 - .75 * ringe(length(a.xz + li.xz * weg));
+        f = f * l + rgb(0x5a78c8) * .06 * pow(1 + n.z, 2);
+        c = lerp(f, c, smoothstep(1 - rand, 1 + rand, d));
+    }
+    // Ringebene: geschlossener Grund, die Teilchen funkeln darauf
+    float s2, k2; sincos(neigung(), s2, k2);
+    float tz = q.y / s2, r = length(float2(q.x, tz));
+    if (tz < 0 || d > 1) {
+        float3 v = float3(q.x, q.y, tz * k2);
+        float l = dot(v, LICHT), hell = l < 0 ? smoothstep(.96, 1.04, length(v - LICHT * l)) : 1;
+        float a = ringe(r) * .80;
+        c = lerp(c, lerp(rgb(0x9a7450), rgb(0xf0dcb8), rauschen(float2(r * 14, 8))) * (.04 + .70 * hell), a);
+    }
+    return c;
+}
+Teil teil(uint id, float4 z) {
+    Teil t = (Teil)0;
+    float r = sqrt(lerp(1.28 * 1.28, 2.42 * 2.42, z.x));
+    if (zufall(float2(id * .013, 5)) > ringe(r) * 1.2) return t;
+    float w = z.y * TAU - zeit * .11 / pow(r, 1.5) * 2;
+    float3 o = float3(cos(w) * r, (z.z - .5) * .012, sin(w) * r);
+    float s, k; sincos(neigung(), s, k);
+    float3 v = float3(o.x, o.y * k + o.z * s, o.z * k - o.y * s);
+    float2 q = v.xy;
+    if (v.z > 0 && length(q) < 1) return t;
+    // Schatten des Planeten
+    float l = dot(v, LICHT);
+    float schatten = l < 0 ? smoothstep(.96, 1.04, length(v - LICHT * l)) : 1;
+    float g = pow(z.w, 8);
+    t.ort = drehen(q * R, .32) * mass() + lage();
+    t.groesse = (.0011 + .0016 * g) * (1 - .10 * v.z) * mass();
+    t.farbe = lerp(rgb(0xc79a6a), rgb(0xfff0d8), rauschen(float2(r * 14, 8))) * (.12 + 1.1 * g) * (.05 + .95 * schatten);
+    t.deckung = 0;
+    return t;
+}

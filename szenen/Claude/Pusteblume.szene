@@ -1,0 +1,74 @@
+// Eine riesige Pusteblume, deren Schirmchen kleine Claude-Funken sind
+// partikel: 26000
+static const float2 KOPF = float2(.015, .215);
+static const uint JE = 20;
+float wind() { return .5 + .5 * sin(zeit * .23) + .3 * sin(zeit * .61); }
+float2 kopf() { return KOPF + float2(.012 * wind() - .006, .004 * sin(zeit * .4)); }
+float3 hintergrund(float2 uv, float2 p) {
+    float px = 1 / groesse.y, h = p.y + .33;
+    float3 c = lerp(rgb(0xe08a5e), rgb(0x7a4660), smoothstep(-.02, .34, h)); c = lerp(c, rgb(0x20223c), smoothstep(.22, .85, h));
+    float2 s = p - float2(-.05, -.24) + maus * .01; float d = length(s * float2(.8, 1));
+    c += rgb(0xffb46e) * (.55 * exp(-d * 6) + .22 * exp(-d * 2));
+    c = lerp(c, rgb(0xffe2b4), smoothstep(.0760, .0745, length(s)));
+    c += rgb(0xffa878) * .16 * smoothstep(.5, .8, wolken(float2(p.x * 2 - zeit * .012, p.y * 8), 5));
+    [loop] for (int k = 0; k < 4; k++) {
+        float x = p.x + maus.x * .015 * k + k * 2.7;
+        float b = -.225 - .055 * k + .05 * rauschen(float2(x * 2.4, k)) + .010 * wolken(float2(x * 14, k), 3);
+        // Halme: Zacken, die im Wind schwingen
+        float hal = 0; float sp = 70 - k * 14; float gx = (x + (p.y - b) * (.35 * wind() - .1)) * sp, i = floor(gx), z = zufall(float2(i, k));
+        hal = (k > 0) * (.012 + .040 * z * z * k * .5) * saturate(1 - abs(frac(gx) - .5) * 2.0 * (1.1));
+        float dd = b + hal - p.y;
+        float3 f = lerp(rgb(0xa85a50), rgb(0x1c1424), k / 3.0);
+        c = lerp(c, f + rgb(0xffa060) * .22 * exp(-max(dd, 0) * 40) * (1 - k * .25), smoothstep(-px, px, dd));
+    }
+    // Stiel, biegt sich im Wind
+    float2 o = kopf(); float t = saturate((p.y + .5) / (o.y + .5));
+    float mitte = lerp(-.045, o.x, t) + .040 * sin(t * PI) * (1 + .15 * wind()), ab = p.x - mitte;
+    if (p.y < o.y) { float r = .0062; c = lerp(c, lerp(rgb(0x5a3a3a), rgb(0xf0b080), saturate(.5 - ab / r * .5)) * lerp(.45, 1, t), smoothstep(px, -px, abs(ab) - r)); }
+    float2 q = p - o; float r = length(q);
+    c += rgb(0xffd2a0) * (.18 * exp(-r * 6) + .12 * smoothstep(.19, .10, r));
+    c = lerp(c, lerp(rgb(0xd97757), rgb(0x5a2f2a), saturate(r / .024)), smoothstep(px, -px, r - .022));
+    return c;
+}
+Teil teil(uint id, float4 z) {
+    Teil t = (Teil)0;
+    uint n = id / JE, i = id % JE; float4 a = zufall4(n + 5000), b = zufall4(n + 9000);
+    if (n >= 1230) {
+        t.ort = float2((z.x - .5) * 1.7, -.48 + .5 * z.y) + .02 * float2(sin(zeit * .4 + 30 * z.z), cos(zeit * .3 + 30 * z.w));
+        t.groesse = .0022; t.farbe = rgb(0xffe0a0) * .7 * pow(saturate(sin(zeit * (.5 + z.z) + 50 * z.w)), 3); return t;
+    }
+    float2 fuss, ri; float g, hell = 1, tief = 1;
+    if (n < 430) {
+        // Noch am Köpfchen: gleichmäßig auf einer Kugel
+        float y = 1 - 2 * (n + .5) / 430.0, w = n * 2.39996 + .06 * sin(zeit * .3); float r = sqrt(1 - y * y);
+        float3 k = float3(cos(w) * r, y, sin(w) * r); k.x += .05 * wind() * (1 - k.x);
+        ri = k.xy; fuss = kopf() + ri * .022; tief = .5 + .5 * k.z; g = .038; hell = .30 + .70 * tief;
+        // Rechts oben ist der Kopf schon angepustet
+        if (dot(normalize(ri + 1e-4), normalize(float2(1, .35))) > .62 && a.x < .72) return t;
+        float2 mi = fuss + ri * .135;
+        if (i == 0) { t.ort = lerp(fuss, mi, .5); t.strecke = (mi - fuss) * .5; t.groesse = .0009; t.form = 1; t.farbe = CREME * .16 * hell; return t; }
+        fuss = mi;
+        ri = normalize(ri + 1e-4) * (.35 + .65 * length(ri));
+    } else {
+        if (b.y > .5) return t;
+        float s = frac(a.x + zeit * (.010 + .014 * a.y)); bool vom = n % 3 != 0; float2 o = kopf() + float2(.10, .06);
+        g = (.012 + .040 * b.x * b.x * b.x); 
+        float2 weg = vom ? float2(.95 * s * (n % 2 ? 1 : -.98) - (n % 2 ? 0 : .10), (a.z - .62) * .80 * s) : float2(-.95 + 1.9 * s, (a.z - .72) * .85) - o;
+        weg += .045 * float2(sin(s * 13 + 20 * a.w), cos(s * 11 + 40 * b.y)) * min(s * 4, 1);
+        o += weg + maus * g * 1.4; float sw = .5 * sin(zeit * (.4 + .4 * b.z) + 30 * b.w);
+        ri = float2(sin(sw + .3), cos(sw + .3)); hell = (.45 + .5 * b.x) * smoothstep(0, .06, s) * smoothstep(1, .9, s);
+        fuss = o;
+        if (i == 0) { t.ort = o - ri * g * .85; t.strecke = ri * g * .85; t.groesse = g * .022 + .0004; t.form = 1; t.farbe = CREME * .55 * hell; return t; }
+        if (i == 1) { t.ort = o - ri * g * 1.75; t.strecke = ri * g * .16; t.groesse = g * .06 + .0004; t.form = 1; t.deckung = 1; t.farbe = rgb(0x6a3a2c) * hell; return t; }
+    }
+    // Schirmchen: ein Funke aus zwölf Strahlen, schräg gesehen
+    uint k = (i - (n < 430 ? 1 : 2)); if (k > 17) return t;
+    float2 quer = float2(-ri.y, ri.x);
+    if (k < 12) {
+        float w = k * TAU / 12 + a.w * 6; float l = g * (.85 + .15 * zufall(float2(k, n)));
+        float2 e = quer * cos(w) + ri * (sin(w) * (n < 430 ? .55 + .45 * tief : .62) + .22);
+        t.ort = fuss + e * l * .5; t.strecke = e * l * .5; t.groesse = g * .040 + .0003; t.form = 1;
+        t.farbe = lerp(CREME, TON * 1.2, .25 + .5 * b.z * (n >= 430)) * (n < 430 ? .085 : .55) * hell;
+    } else if (k == 12) { t.ort = fuss; t.groesse = g * .9; t.farbe = rgb(0xffc89a) * .10 * hell; }
+    return t;
+}

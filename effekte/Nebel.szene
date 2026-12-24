@@ -1,0 +1,19 @@
+// effekt
+// partikel: 160
+float4 schicht(float2 uv, float2 p) {
+    float2 q = p + maus * float2(.05, .02);
+    float a = wolken(float2(q.x * 1.3 + zeit * .030, q.y * 2.6) + .6 * wolken(q * 2 - zeit * .02, 3), 5);
+    float b = wolken(float2(q.x * 2.1 - zeit * .022 + 7, q.y * 4.2 + 3), 4);
+    float hoch = smoothstep(.42, -.45, p.y + .12 * (a - .5));
+    float d = saturate(smoothstep(.30, .85, a) * .75 + smoothstep(.35, .8, b) * .45) * (.12 + .88 * hoch);
+    d *= .80;
+    return float4(lerp(rgb(0x9fb0c4), rgb(0xdde5ee), b) * d, d);
+}
+Teil teil(uint id, float4 z) {
+    Teil t = (Teil)0;
+    if (zuviel(id)) return t;
+    t.ort = float2((frac(z.x + zeit * .006 * (.5 + z.z)) - .5) * (seiten + .2), z.y - .5 + .03 * sin(zeit * .2 + 20 * z.w));
+    t.groesse = .0015 + .002 * z.w;
+    t.farbe = rgb(0xffffff) * .25 * (.5 + .5 * sin(zeit * .6 + 40 * z.z));
+    return t;
+}

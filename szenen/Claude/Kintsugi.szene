@@ -1,0 +1,49 @@
+// Zerbrochene Keramik, mit fließendem Gold gekittet; der Bruch geht vom Funken aus
+// partikel: 9000
+// Lichtpuls mit weicher Vorderkante
+float welle1(float x, float k) { x = frac(x); return smoothstep(0, .07, x) * exp(-x * k); }
+static const float2 M = float2(.01, -.115);
+// Voronoi: x = Abstand zur Bruchkante, yz = Scherbe
+float3 bruch(float2 v) {
+    float2 n = floor(v), f = v - n, mg = 0, mr = 0; float md = 9;
+    [unroll] for (int a = -1; a <= 1; a++) [unroll] for (int b = -1; b <= 1; b++) { float2 g = float2(a, b), r = g + zufall2(n + g) - f; float d = dot(r, r); if (d < md) { md = d; mr = r; mg = g; } }
+    float e = 9;
+    [unroll] for (int c = -2; c <= 2; c++) [unroll] for (int d2 = -2; d2 <= 2; d2++) { float2 g = mg + float2(c, d2), r = g + zufall2(n + g) - f; if (dot(mr - r, mr - r) > 1e-5) e = min(e, dot(.5 * (mr + r), normalize(r - mr))); }
+    return float3(e, n + mg);
+}
+float2 falte(float2 p, out float mass) {
+    // Radial gestreckt: Scherben werden nach außen größer
+    float2 q = p - M; float r = length(q) + 1e-4; float k = pow(r + .10, -.42); mass = 4.3 * k;
+    return q * mass + 40 + .10 * (float2(rauschen(p * 7), rauschen(p * 7 + 20)) - .5);
+}
+float3 hintergrund(float2 uv, float2 p) {
+    float px = 1 / groesse.y, mass; float2 q = p - M; float r = length(q);
+    float3 b = bruch(falte(p, mass)); float e = b.x / mass; float4 z = float4(zufall(b.yz), zufall(b.yz + 9), zufall(b.yz + 23), zufall(b.yz + 41));
+    float3 g = z.x < .46 ? rgb(0x211f1f) : z.x < .68 ? rgb(0x2f3a40) : z.x < .86 ? TON * .72 : CREME * .80;
+    float hell = z.x > .86 ? 1 : 0;
+    // Feine Haarrisse der Glasur
+    float3 h = bruch(p * 19 + z.xy * 30 + .3 * rauschen(p * 22)); float haar = smoothstep(.035, .0, h.x) * step(.42, z.y);
+    g *= .84 + .30 * wolken(p * 8 + z.zw * 9, 5);
+    g = lerp(g, hell ? g * .62 : g * 1.6 + .02, haar * .55);
+    // Pinselmuster auf manchen Scherben
+    if (z.z > .62) { float2 u = drehen(p, z.w * 3) * 26; float w = z.z > .82 ? abs(frac(length(u - floor(u / 2 + .5) * 2) * 2.2) - .5) : abs(frac(u.y * .8 + .25 * sin(u.x * 1.5)) - .5); g = lerp(g, hell ? TON * .8 : lerp(g, CREME, .38), smoothstep(.13, .09, w) * .75); }
+    // Leichte Wölbung und wandernder Glanz
+    float2 nei = (z.yw - .5) * .5; float2 li = float2(.35 * sin(zeit * .11), .15 * cos(zeit * .13)) + maus * .5; 
+    float gl = exp(-pow(length(p - li + nei * .8) * 2.6, 2)); g += (hell ? .10 : .13) * gl * CREME; g *= .75 + .4 * smoothstep(0, .03, e);
+    // Goldadern
+    float breit = .0020 + .0034 * rauschen(p * 11) + .0040 * exp(-r * 5);
+    float puls = welle1(zeit * .07 - r * 1.1, 6) + .6 * welle1(zeit * .07 - r * 1.1 + .5, 9);
+    float ader = smoothstep(px, -px, e - breit), rel = saturate(e / breit);
+    float3 gold = lerp(rgb(0xffe2a0), rgb(0xb06a28), rel * rel) * (.60 + .35 * rauschen(p * 60)) + rgb(0xffc870) * puls * 1.1;
+    float3 c = lerp(g, gold, ader); c += rgb(0xff9a48) * (.05 + .42 * puls) * exp(-max(e - breit, 0) * 85);
+    // Der Funke: eingelegtes Gold
+    float f = funke(drehen(q, .10) / .165) * .165; c *= 1 - .6 * exp(-max(f, 0) * 70); c += rgb(0xffa050) * .30 * exp(-max(f, 0) * 26) * (.7 + .3 * sin(zeit * .7));
+    float fi = saturate(-f / .012); float3 fg = lerp(rgb(0xc87a30), rgb(0xfff0c4), smoothstep(0, 1, fi)) * (1.05 + .30 * sin(atan2(q.y, q.x) * 3 + zeit * .5 + r * 20) + .18 * rauschen(p * 90));
+    return lerp(c, fg, smoothstep(px, -px, f));
+}
+Teil teil(uint id, float4 z) {
+    Teil t = (Teil)0; float s = frac(z.y + zeit * (.008 + .012 * z.z)), w = z.x * TAU;
+    float2 p = M + float2(cos(w), sin(w)) * (.10 + .92 * pow(s, .8)); 
+    t.ort = p + .02 * float2(sin(zeit * .3 + 40 * z.w), cos(zeit * .25 + 40 * z.z)); t.groesse = .0009 + .0017 * z.w * z.w * z.w;
+    t.farbe = rgb(0xffcf86) * .55 * sin(PI * s) * pow(.5 + .5 * sin(zeit * (.7 + z.z) + 60 * z.w), 3); return t;
+}

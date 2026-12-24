@@ -1,0 +1,43 @@
+// Nebliger Nachtwald voller Glühwürmchen, sie weichen der Maus aus
+// partikel: 420
+float stamm(float2 p, float s, float dichte, float dick) {
+    float r = 0;
+    for (int k = -1; k <= 1; k++) {
+        float i = floor(p.x * dichte) + k;
+        float2 z = zufall2(float2(i, s));
+        if (z.y < .25) continue;
+        float x = (i + .5 + (z.x - .5) * .8) / dichte + (z.y - .6) * .12 * p.y + .006 * sin(p.y * 9 + i);
+        float b = dick * (.5 + z.y) * (1 + .5 * smoothstep(-.1, -.5, p.y));
+        r = max(r, smoothstep(2.0 / groesse.y, 0, abs(p.x - x) - b));
+    }
+    return r;
+}
+float3 hintergrund(float2 uv, float2 p) {
+    float3 nebel = lerp(rgb(0x1d4a46), rgb(0x061512), smoothstep(.1, .75, length(p * float2(.7, 1) - float2(0, .06))));
+    float3 c = nebel;
+    [loop] for (int k = 0; k < 5; k++) {
+        float t = k / 4.0;
+        float2 q = p + float2(maus.x * (.015 + .09 * t) + k * 5.3, maus.y * .02 * t);
+        c = lerp(c, lerp(nebel * .8, rgb(0x020706), pow(t, .6)), stamm(q, k * 7 + 1, 13 - 2.3 * k, .005 + .0062 * k));
+        float n = wolken(float2(q.x * 2 + zeit * .012 * (k + 1), q.y * 5 + k), 4);
+        c += nebel * .34 * (1 - t) * n * smoothstep(.15, -.45, p.y);
+    }
+    float gras = -.40 + .05 * rauschen(float2(p.x * 5 + maus.x * .5, 3)) + .055 * pow(rauschen(float2(p.x * 130 + maus.x * 13, 1)), 2);
+    return lerp(c, rgb(0x010403), smoothstep(.004, -.004, p.y - gras));
+}
+Teil teil(uint id, float4 z) {
+    Teil t = (Teil)0;
+    float4 y = zufall4(id + 5000);
+    float s = zeit * (.05 + .09 * z.z);
+    float2 o = float2((z.x - .5) * (seiten + .1), -.36 + .62 * pow(z.y, 1.4));
+    o += float2(sin(s * 1.7 + 40 * z.w) + .5 * sin(s * 3.1 + 9 * y.x), cos(s * 1.3 + 30 * y.y) + .5 * sin(s * 2.9 + 7 * y.z)) * .07;
+    o -= maus * .08 * z.w;
+    float2 weg = o - maus; float d = length(weg);
+    o += weg / (d + .001) * .07 * exp(-d * d * 90);
+    float an = pow(saturate(.5 + .5 * sin(zeit * (.5 + 1.1 * y.w) + TAU * y.x)), 3);
+    bool kern = id % 2 == 0;
+    t.ort = o;
+    t.groesse = (kern ? .007 : .032) * (.5 + z.w);
+    t.farbe = lerp(rgb(0xd9ff6a), rgb(0xffc64d), y.z) * (kern ? 1.1 : .33) * (.06 + an);
+    return t;
+}

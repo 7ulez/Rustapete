@@ -1,0 +1,29 @@
+// effekt
+// partikel: 700
+Teil teil(uint id, float4 z) {
+    Teil t = (Teil)0;
+    // Sechs Bahnen zu je 60 Teilchen, der Rest funkelt
+    if (id < 360) {
+        uint bahn = id / 60;
+        float k = (id % 60) / 59.0, takt = 6 + 5 * zufall(float2(bahn, 1));
+        float u = zeit / takt + zufall(float2(bahn, 2)), n = floor(u), s = (u - n) * takt;
+        float4 r = zufall4(bahn * 977 + uint(n) * 13);
+        float dauer = .9 + .7 * r.z, f = s / dauer;
+        if (f > 1.25) return t;
+        float w = -.35 - .45 * r.w;
+        float2 ri = float2(cos(w), sin(w)) * (r.x > .5 ? 1 : -1); ri.y = -abs(ri.y);
+        float lauf = (f - k * .42) * (.55 + .25 * r.z);
+        if (lauf < 0) return t;
+        t.ort = float2((r.x - .5) * seiten * .9, .18 + .34 * r.y) + ri * lauf;
+        t.strecke = ri * .004;
+        t.groesse = lerp(.0050, .0014, k);
+        t.farbe = lerp(rgb(0xffffff), rgb(0x8fb4ff), k) * pow(1 - k, 1.5) * smoothstep(0, .15, f) * smoothstep(1.25, .7, f) * 1.5;
+        return t;
+    }
+    if (zuviel(id)) return t;
+    t.ort = float2((z.x - .5) * seiten, -.05 + .55 * sqrt(z.y)) + maus * .01;
+    float hell = pow(saturate(sin(zeit * (.3 + .8 * z.z) + 60 * z.w)), 6);
+    t.groesse = .0012 + .0035 * hell * z.w;
+    t.farbe = rgb(0xdfe9ff) * (.10 + .8 * hell);
+    return t;
+}

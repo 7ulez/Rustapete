@@ -1,0 +1,22 @@
+// effekt
+// partikel: 420
+float4 schicht(float2 uv, float2 p) {
+    // Weiche Sonnenstrahlen von links oben
+    float2 q = p - float2(-seiten * .42 + maus.x * .06, .72);
+    float w = atan2(q.x, -q.y);
+    float s = rauschen(float2(w * 7 + zeit * .05, zeit * .04)) * .6 + rauschen(float2(w * 19 - zeit * .07, 4)) * .4;
+    float a = pow(s, 2) * exp(-1.1 * length(q)) * 1.05;
+    return float4(rgb(0xffe2b0) * a, a * .15);
+}
+Teil teil(uint id, float4 z) {
+    Teil t = (Teil)0;
+    if (zuviel(id)) return t;
+    float4 y = zufall4(id + 900);
+    float g = pow(z.w, 5);
+    float2 o = float2(z.x + zeit * .004 * (y.x - .3), z.y + zeit * .006 * (y.y - .35));
+    t.ort = (frac(o) - .5) * float2(seiten + .15, 1.15);
+    t.ort += .03 * float2(sin(zeit * .17 + 30 * y.z), cos(zeit * .13 + 20 * y.w)) + maus * (.02 + .10 * g);
+    t.groesse = .0024 + .0032 * z.z + .022 * g;
+    t.farbe = rgb(0xffe9c4) * (g > .2 ? .13 : .85) * (.35 + .65 * pow(.5 + .5 * sin(zeit * (.3 + .7 * y.x) + 50 * y.y), 2));
+    return t;
+}

@@ -1,0 +1,49 @@
+// Verschneiter Tannenwald bei Mondschein
+// partikel: 5000
+float huegel(float x, float s) { return .10 * rauschen(float2(x * 1.3, s)) + .035 * rauschen(float2(x * 4, s + 9)); }
+float tannen(float2 p, float s, float dichte, float hoch) {
+    float r = 0;
+    for (int k = -1; k <= 1; k++) {
+        float i = floor(p.x * dichte) + k;
+        float2 z = zufall2(float2(i, s));
+        float x = (i + .5 + (z.x - .5) * .7) / dichte;
+        float h = hoch * (.55 + .6 * z.y);
+        float y = (p.y - (huegel(x, s) - .012)) / h;
+        float stufe = frac(y * 6.5);
+        float b = h * .23 * (1 - y) * (.72 + .45 * (1 - stufe));
+        r = max(r, step(0, y) * step(y, 1) * smoothstep(1.5 / groesse.y, 0, abs(p.x - x) - b));
+    }
+    return r;
+}
+float3 hintergrund(float2 uv, float2 p) {
+    float3 c = lerp(rgb(0x0a1230), rgb(0x3b5284), pow(uv.y, 1.3));
+    float2 m = p - float2(.34, .24) - maus * .01;
+    float d = length(m);
+    c += sterne(p + maus * .008, 24, .45) * smoothstep(.6, .2, uv.y) * .9;
+    c += rgb(0xbcd0ff) * (.30 * exp(-7 * d) + .10 * exp(-2.2 * d));
+    c = lerp(c, rgb(0xf4f3ea) * (.86 + .14 * wolken(m * 34, 3)), smoothstep(.0525, .0505, d));
+    [loop] for (int k = 0; k < 4; k++) {
+        float t = k / 3.0;
+        float2 q = p + float2(maus.x * (.02 + .07 * t) + k * 3.7, .10 + .115 * k + maus.y * .02 * t);
+        float s = k * 11 + 2;
+        float3 schnee = lerp(rgb(0x5f77a8), rgb(0xa9bde0), t);
+        float3 baum = lerp(rgb(0x3a4f7e), rgb(0x0b1226), t);
+        c = lerp(c, baum, tannen(q, s, 15 - 3.2 * k, .11 + .065 * k));
+        float h = huegel(q.x, s);
+        float3 f = schnee * (.55 + .45 * smoothstep(-.25, 0, q.y - h)) + .05 * rauschen(q * 60);
+        c = lerp(c, f, smoothstep(1.5 / groesse.y, 0, q.y - h));
+        c = lerp(c, rgb(0x6d86b8), .16 * (1 - t) * smoothstep(.12, 0, abs(q.y - h)));
+    }
+    return c;
+}
+Teil teil(uint id, float4 z) {
+    Teil t = (Teil)0;
+    float nah = pow(z.w, 6), v = .025 + .05 * z.z + .16 * nah;
+    float2 o = float2(z.x, frac(z.y - zeit * v));
+    o.x += .012 * sin(zeit * (.4 + z.z) + 50 * z.w) + zeit * v * .16;
+    float rand = .1;
+    t.ort = float2((frac(o.x + maus.x * (.02 + .12 * nah)) - .5) * (seiten + rand), (o.y - .5) * (1 + rand));
+    t.groesse = .0011 + .0016 * z.z + .012 * nah;
+    t.farbe = rgb(0xe8f0ff) * (nah > .3 ? .30 : .75);
+    return t;
+}

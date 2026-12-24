@@ -1,0 +1,49 @@
+// Drehende DNA aus Lichtpunkten
+// partikel: 44000
+float3 hintergrund(float2 uv, float2 p) {
+    float3 c = lerp(rgb(0x081426), rgb(0x03060f), length(p) * 1.1);
+    c += rgb(0x0f5a78) * .45 * pow(wolken(p * 1.8 + zeit * .015, 4), 2);
+    c += rgb(0x5a2a90) * .40 * pow(wolken(p * 1.5 + 20 - zeit * .012, 4), 2);
+    return c;
+}
+Teil teil(uint id, float4 z) {
+    Teil t = (Teil)0;
+    float4 y = zufall4(id + 3000);
+    if (z.w > .90) {
+        t.ort = (frac(z.xy + zeit * .004 * (y.xy - .5)) - .5) * float2(seiten + .2, 1.2) + maus * .12 * y.z;
+        float g = pow(y.w, 6);
+        t.groesse = .0012 + .002 * y.z + .020 * g;
+        t.farbe = rgb(0x6fd8ff) * (g > .2 ? .06 : .20) * (.6 + .4 * sin(zeit * .5 + 40 * y.x));
+        return t;
+    }
+    // Drei Stränge in verschiedener Tiefe
+    uint n = id % 8; n = n < 5 ? 0 : n < 7 ? 1 : 2;
+    float ferne = n == 0 ? 0 : n == 1 ? 1.5 : 2.8;
+    float l = (z.x - .5) * (3.4 + ferne * 1.6), dreh = zeit * .35 + maus.x * 1.2;
+    float3 o;
+    float hell = 1;
+    if (z.w < .56) {
+        float seite = z.y < .5 ? 0 : PI * .82;
+        float w = l * 6.5 + dreh + seite;
+        float2 dicke = (y.xy - .5) * .05 * (y.z < .7 ? 1 : 2.4);
+        o = float3(l + dicke.x, cos(w) * (.21 + dicke.y), sin(w) * (.21 + dicke.y));
+        t.farbe = z.y < .5 ? rgb(0x3fe0ff) : rgb(0xc070ff);
+    } else {
+        // Sprossen
+        float i = floor(l * 13) / 13, w = i * 6.5 + dreh;
+        float3 a = float3(i, cos(w) * .21, sin(w) * .21), b = float3(i, cos(w + PI * .82) * .21, sin(w + PI * .82) * .21);
+        o = lerp(a, b, z.y) + (y.xyz - .5) * .009;
+        float art = zufall(float2(i * 13, n));
+        t.farbe = (z.y < .5) == (art < .5) ? rgb(0xff6fa8) : rgb(0xffd070);
+        hell = .62;
+    }
+    float s = .34 + n * .5;
+    o.xy = drehen(o.xy, s) + (n == 1 ? float2(-.55, .45) : n == 2 ? float2(.9, -.7) : 0);
+    float tiefe = 1.25 + o.z + ferne;
+    t.ort = o.xy / tiefe * 1.25 + maus * float2(.03, .04) / tiefe;
+    float unscharf = abs(tiefe - 1.12);
+    t.groesse = (.0030 + .0060 * unscharf * unscharf / (1 + unscharf)) / sqrt(tiefe) * (.7 + .6 * y.w);
+    float a = hell * (.55 + 1.2 * pow(y.w, 4)) / (1 + 5 * unscharf * unscharf) * (.75 + .25 * sin(zeit * 1.5 + l * 5 - zeit * 2));
+    t.farbe *= a * smoothstep(-.30, .10, .10 - o.z + .1) * (n ? .8 : 1.15);
+    return t;
+}

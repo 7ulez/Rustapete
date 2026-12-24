@@ -1,0 +1,53 @@
+// Sanddünen im Abendlicht, der Wind trägt Sand über die Kämme
+// partikel: 9000
+float kamm(float x, int k) {
+    float s = k * 13.7 + 2;
+    float a = rauschen(float2(x * (1.0 + .25 * k), s)), b = rauschen(float2(x * (2.4 + .3 * k), s + 5));
+    return .02 - .115 * k + (.20 + .03 * k) * (a - .4) + .06 * (1 - abs(2 * b - 1));
+}
+float versatz(int k) { return maus.x * (.01 + .03 * k) + k * 3.1; }
+float3 hintergrund(float2 uv, float2 p) {
+    float3 c = lerp(rgb(0xffc98a), rgb(0xe8705a), smoothstep(-.05, .22, p.y));
+    c = lerp(c, rgb(0x4a2d5e), smoothstep(.10, .55, p.y));
+    float2 s = p - float2(-.30 - maus.x * .01, .115);
+    float d = length(s);
+    c += rgb(0xffb060) * .45 * exp(-5 * d);
+    c = lerp(c, rgb(0xfff1cf), smoothstep(.0715, .070, d));
+    c += rgb(0xffd0a0) * .16 * smoothstep(.5, .8, wolken(float2(p.x * 1.2 + zeit * .006, p.y * 9), 4));
+    float px = 1.2 / groesse.y;
+    [loop] for (int k = 0; k < 5; k++) {
+        float t = k / 4.0, x = p.x + versatz(k), h = kamm(x, k);
+        float m = smoothstep(px, -px, p.y - h);
+        if (m <= 0) continue;
+        float tief = h - p.y;
+        // Geschwungene Grenze zwischen Licht- und Schattenseite
+        float xs = x + tief * (1.5 - 1.2 * rauschen(float2(x * 1.3, k + 40))) - 2.2 * tief * tief + .03 * sin(tief * 22 + k);
+        float neig = (kamm(xs + .02, k) - kamm(xs - .02, k)) / .04;
+        float licht = smoothstep(-.13, .13, neig + .04);
+        float3 hell = lerp(rgb(0xf2a56c), rgb(0xd9703c), t), dunkel = lerp(rgb(0xa5607a), rgb(0x37182f), t);
+        float3 f = lerp(dunkel, hell, licht);
+        float rippel = sin((p.y * (90 + 90 * (1 - t)) + 3.5 * rauschen(float2(x * 9, p.y * 14 + k)) + x * 9) * 3.0);
+        f *= 1 + .055 * rippel * t * smoothstep(0, .06, tief);
+        f *= 1 + .05 * (rauschen(p * groesse.y * .35) - .5);
+        f += rgb(0xffc080) * .30 * exp(-tief * 130) * licht;
+        f = lerp(f, rgb(0xf0986e), .42 * (1 - t) * (1 - t) + .12 * exp(-tief * 9) * (1 - t));
+        c = lerp(c, f, m);
+    }
+    return c;
+}
+Teil teil(uint id, float4 z) {
+    Teil t = (Teil)0;
+    if (zuviel(id)) return t;
+    int k = id % 5; float ti = k / 4.0;
+    float4 y = zufall4(id + 5000);
+    float v = .05 + .10 * z.z + .05 * ti, s = frac(z.y + zeit * (.12 + .15 * y.x));
+    float x = (frac(z.x + zeit * v * .35) - .5) * (seiten + .1);
+    float boe = smoothstep(.40, .75, rauschen(float2(x * 2.2 - zeit * .35, k * 5 + zeit * .08)));
+    float h = kamm(x + versatz(k), k);
+    t.ort = float2(x + .05 * s, h + .002 + s * (.010 + .045 * y.y * y.y) * (.4 + ti));
+    t.strecke = float2(1, .12) * (.003 + .006 * ti);
+    t.groesse = .0007 + .0008 * ti * z.w;
+    float a = boe * smoothstep(0, .1, s) * pow(1 - s, 1.5) * .55;
+    t.farbe = rgb(0xffd9a8) * a; t.deckung = a * .5;
+    return t;
+}

@@ -1,0 +1,52 @@
+// Clawd schwebt als Astronaut vor einem Ringplaneten aus Ton, angeleint an ein fliegendes Terminal
+// partikel: 26000
+static const float2 PL = float2(.60, -.27); static const float PR = .245;
+float2 held() { return float2(-.13 + .025 * sin(zeit * .21), -.135 + .020 * sin(zeit * .33)) + maus * .03; }
+float neigung() { return .16 + .13 * sin(zeit * .17); }
+float2 schiff() { return float2(.13 + .012 * sin(zeit * .15), .285 + .010 * sin(zeit * .22)) + maus * .012; }
+float2 leine(float s) { float2 a = held() + drehen(float2(.100, .062), neigung()), b = schiff() + float2(-.105, -.062); return lerp(a, b, s) + sin(PI * s) * float2(.10 * sin(s * 6 + zeit * .4), .035 * sin(s * 9 - zeit * .5) + .02); }
+float3 hintergrund(float2 uv, float2 p) {
+    float px = 1 / groesse.y; float3 c = lerp(rgb(0x0b0a14), rgb(0x1c1420), uv.y); float n = wolken(p * 1.8 + 6, 5);
+    c += rgb(0x9a4a3a) * pow(n, 3) * 1.1 + rgb(0x2a4a70) * pow(wolken(p * 2.1 + 30, 5), 3) * .9; c += sterne(p + maus * .006, 34, .6) + sterne(p + maus * .012 + 5, 60, .4) * .6;
+    // Kleiner Mond links
+    float2 m = p - float2(-.675, -.10) + maus * .004; float md = length(m); if (md < .062) { float3 k = float3(m / .062, 0); k.z = sqrt(saturate(1 - dot(k.xy, k.xy))); float kr = wolken(m * 40, 4); c = lerp(c, CREME * (.55 + .45 * kr) * (saturate(dot(k, normalize(float3(-.4, .7, .5)))) + .03), smoothstep(.062, .062 - px * 1.5, md)); }
+    // Planet mit Bändern
+    float2 q = (p - PL + maus * .006) / PR; float d = length(q); c += TON * .30 * exp(-max(d - 1, 0) * 7);
+    if (d < 1) { float3 k = float3(q, sqrt(1 - d * d)); float2 u = drehen(k.xy, -.35); float la = asin(clamp(u.y, -1, 1)), lo = atan2(u.x, k.z) + zeit * .012; float st = wolken(float2(lo * 2.4, la * 9) + .8 * wolken(float2(lo * 4 + zeit * .01, la * 7), 3), 4), b = .5 + .5 * sin(la * 17 + st * 3.4);
+        float3 f = lerp(rgb(0x9a4430), rgb(0xe89a70), b); f = lerp(f, CREME, smoothstep(.62, .85, st) * .6); float2 au = float2(lo - .2 - TAU * floor((lo - .2) / TAU + .5), la + .32); f = lerp(f, rgb(0x7a2c24), smoothstep(.20, .10, length(au * float2(.6, 1.5))) * .7);
+        float li = saturate(dot(k, normalize(float3(-.62, .62, .48)))); f *= .04 + 1.05 * li; f += rgb(0xffa070) * pow(1 - k.z, 3) * (.2 + li) * .7; c = lerp(c, f, smoothstep(1, 1 - px * 2 / PR, d)); }
+    // Terminal-Raumschiff
+    float2 s = drehen(p - schiff(), -.10 + .03 * sin(zeit * .2)), sb = abs(s) - float2(.112, .070) + .010; float sd = length(max(sb, 0)) + min(max(sb.x, sb.y), 0) - .010;
+    float2 pa = float2(abs(s.x) - .165, s.y); float panel = kasten(pa, 0, float2(.040, .030)); c = lerp(c, rgb(0x8a8a90), smoothstep(px, -px, kasten(pa, float2(-.046, 0), float2(.008, .003)))); if (panel < px) { float2 g = abs(frac(pa / float2(.0135, .0150) + .5) - .5); c = lerp(c, lerp(rgb(0x24405a), rgb(0x9ac0d8), step(.44, max(g.x, g.y)) * .6 + .25 * saturate(pa.y * 20 + .5)), smoothstep(px, -px, panel)); }
+    c += rgb(0xffa070) * .16 * exp(-max(sd, 0) * 22);
+    if (sd < px) { float3 f = rgb(0x1c1a1c); if (s.y > .050) { f = rgb(0x3a3436); [unroll] for (int i = 0; i < 3; i++) f = lerp(f, i == 0 ? TON : i == 1 ? rgb(0xe8c070) : rgb(0x8fb890), smoothstep(px, -px, length(s - float2(-.100 + i * .012, .060)) - .0036)); }
+        else { float2 g = (s - float2(-.100, .040)) / float2(.0066, -.0132); int2 i = int2(floor(g)); 
+            uint z0[9] = { 62, 32, 104, 101, 108, 108, 111, 32, 0 }; float tipp = floor(frac(zeit * .06) * 40); uint w1[27] = { 62,32,102,108,111,97,116,105,110,103,46,46,46, 32,32,32,32,32,32,32,32,32,32,32,32,32,32 }; uint w2[27] = { 42,32,97,108,108,32,115,121,115,116,101,109,115,32,99,117,114,105,111,117,115,32,32,32,32,32,32 };
+            if (i.x >= 0 && i.x < 27 && (i.y == 0 || i.y == 2) && i.x + i.y * 6 < tipp) f += (i.y ? TON * 1.15 : CREME) * schrift(frac(g), i.y ? w2[i.x] : w1[i.x], px / .0132);
+            if (i.y == 4 && i.x == 0) f += CREME * step(.5, frac(zeit * .8)); f += .02 * sin(s.y * 900); }
+        f += rgb(0xffc8a0) * .5 * smoothstep(px * 2, 0, abs(sd + px)); c = lerp(c, f, smoothstep(px, -px, sd)); }
+    // Leine
+    float ld = 9; float2 v = leine(0); [loop] for (int l = 1; l <= 24; l++) { float2 w = leine(l / 24.0), a = p - v, b = w - v; ld = min(ld, length(a - b * saturate(dot(a, b) / dot(b, b)))); v = w; } c = lerp(c, CREME * .85, smoothstep(px, -px, ld - .0019));
+    // Clawd mit Helm und Rucksack
+    float g = .0285; float2 h = drehen(p - held(), -neigung()) / g; float w = px / g; if (abs(h.x) < 11 && abs(h.y) < 10) {
+        float2 rk = abs(h - float2(0, .3)) - float2(5.0, 2.2) + .5; float rd = length(max(rk, 0)) + min(max(rk.x, rk.y), 0) - .5; c = lerp(c, lerp(rgb(0x8a8480), CREME * .92, saturate(h.y * .2 + .5)), smoothstep(w, -w, rd));
+        float win = .5 + .5 * sin(zeit * 1.8) * smoothstep(-.2, .4, sin(zeit * .35)); float4 k = clawd(h, w, .6 * sin(zeit * .8), win, step(.96, frac(zeit * .19))); k.rgb *= .80 + .25 * saturate(.5 - h.x * .10 + h.y * .06);
+        c = lerp(c, k.rgb, k.a);
+        // Brustfeld mit Funke
+        c = lerp(c, CREME, smoothstep(w, -w, kasten(h, float2(0, -.55), float2(1.5, .62)))); c = lerp(c, TON, smoothstep(w, -w, funke(drehen(h - float2(-.75, -.55), zeit * .3) / .48) * .48)); c = lerp(c, rgb(0x6aa088), smoothstep(w, -w, kasten(h, float2(.6, -.55), float2(.5, .22))) * (.5 + .5 * step(.4, frac(zeit * .7))));
+        float2 hh = h - float2(0, .45); float r = length(hh) , hd = r - 6.9; float in_ = smoothstep(w, -w, hd); float un = smoothstep(-1.0, -.9, hh.y * .3 + .0);
+        c += in_ * (rgb(0x9ac8ff) * (.05 + .30 * pow(saturate(r / 6.9), 7))); c += in_ * .55 * smoothstep(.30, .0, abs(length(hh - float2(.3, -.2)) - 5.9)) * smoothstep(.35, .9, dot(normalize(hh), normalize(float2(-.75, .65)))) ; c = lerp(c, CREME, smoothstep(w, -w, abs(hd) - .13) * .9);
+    }
+    return c;
+}
+Teil teil(uint id, float4 z) {
+    Teil t = (Teil)0; float4 y = zufall4(id + 70000);
+    if (id < 24000) {
+        // Ring aus Gestein, vorn vor dem Planeten, hinten verdeckt
+        float r = 1.38 + .95 * z.x; if (abs(r - 1.86) < .035 || abs(r - 2.12) < .012) return t; float w = z.y * TAU + zeit * .05 / pow(r, 1.5); float2 q = float2(cos(w), sin(w) * .24) * r; float2 o = drehen(q, .35); if (sin(w) > 0 && length(o) < 1) return t;
+        float schatten = sin(w) > 0 && dot(o, normalize(float2(.7, -.6))) > 0 && abs(dot(o, normalize(float2(.6, .7)))) < 1 ? .25 : 1;
+        t.ort = PL - maus * .006 + o * PR + (y.xy - .5) * .003; t.groesse = .0013 + .0024 * y.z * y.z * y.z; t.farbe = lerp(rgb(0xe8a880), CREME, y.w) * (.22 + .55 * y.x) * schatten * (.7 + .5 * sin(r * 40)); return t;
+    }
+    if (id < 24200) { float s = frac(z.x + zeit * .008 * (1 + z.y)); t.ort = float2(-.9 + 1.8 * s, (z.z - .5) + .05 * sin(s * 6 + 9 * z.w)); t.groesse = .003 + .009 * z.w * z.w; t.form = 42; float w = zeit * .3 + z.x * 9; t.strecke = float2(cos(w), sin(w)) * 1e-5; t.farbe = lerp(TON, CREME, z.y) * .75 * smoothstep(.19, .21, length(t.ort - held())); return t; }
+    float s = frac(z.x + zeit * .02 * (1 + z.y)); t.ort = float2((z.z - .5) * 1.7, z.w - .5) + .02 * float2(sin(zeit * .1 + 30 * y.x), cos(zeit * .12 + 30 * y.y)); t.groesse = .0010 + .0016 * y.z; t.farbe = rgb(0xffd0b0) * .5 * pow(.5 + .5 * sin(zeit * (.5 + y.x) + 40 * y.w), 3) * smoothstep(.19, .21, length(t.ort - held())); return t;
+}

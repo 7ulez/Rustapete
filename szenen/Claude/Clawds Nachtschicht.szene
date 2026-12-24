@@ -1,0 +1,107 @@
+// Querschnitt durch einen Bau voller Clawds, die nachts arbeiten, lesen, gießen und schlafen
+// partikel: 1200
+static const float2 ZELLE = float2(.1705, .1225);
+void box(inout float3 c, float2 q, float2 m, float2 h, float3 f, float px) { c = lerp(c, f, smoothstep(px, -px, kasten(q, m, h))); }
+void tier(inout float3 c, float2 q, float2 o, float g, float px, float gehen, float winken, float zu) { float4 k = clawd((q - o) / g, px / g, gehen, winken, zu); c = lerp(c, k.rgb, k.a); }
+float3 halle(float2 q, float px) {
+    // Doppelt hohe Halle: der große Funke als Herz des Baus. Ursprung in der Mitte.
+    float2 b = float2(ZELLE.x * 1.5, ZELLE.y) - .006; float d = length(q - float2(0, .012));
+    float3 c = lerp(rgb(0x3a2422), rgb(0x6b3a30), smoothstep(-.1, .1, q.y));
+    c *= .86 + .14 * step(.06, frac(q.x * 26)) ;
+    c += rgb(0xff9a60) * .55 * exp(-d * 9);
+    [unroll] for (int i = 0; i < 2; i++) { float r = .088 + i * .016; float w = atan2(q.y - .012, q.x) / TAU * (24 + i * 8) + zeit * (i ? -.5 : .7); c = lerp(c, rgb(0xf0c08a), smoothstep(px, -px, abs(d - r) - .0016) * step(.35, frac(w))); }
+    c = lerp(c, rgb(0xfff0d8), smoothstep(px, -px, funke(drehen(q - float2(0, .012), zeit * .15) / .072) * .072));
+    float2 a = float2(abs(q.x), q.y);
+    box(c, a, float2(.19, .02), float2(.038, .030), rgb(0x1a1418), px);
+    float2 k = (a - float2(.155, .046)) / float2(.0044, -.0088); 
+    if (k.x > 0 && k.x < 16 && k.y > 0 && k.y < 6) { float n = zufall(floor(k) + floor(zeit * 1.5) * float2(0, 1) + (q.x < 0 ? 50 : 0)); c += TON * step(.45, n) * step(.2, frac(k.y)) * .9; }
+    float bo = -b.y; box(c, q, float2(0, bo + .004), float2(b.x, .004), rgb(0x2a1a1c), px);
+    float s = .055 * sin(zeit * .35); 
+    tier(c, q, float2(-.105 + s, bo + .029), .0068, px, zeit * 7, 0, step(.96, frac(zeit * .27)));
+    tier(c, q, float2(.118, bo + .029), .0068, px, 0, .5 + .5 * sin(zeit * 6), step(.95, frac(zeit * .21 + .4)));
+    tier(c, q, float2(.045, bo + .024), .0052, px, zeit * 0, .5 + .5 * sin(zeit * 6 + 2), step(.95, frac(zeit * .31 + .7)));
+    return c;
+}
+float3 zimmer(float2 q, float2 nr, float px) {
+    float2 b = ZELLE * .5 - .006; float4 z = float4(zufall(nr), zufall(nr + 31), zufall(nr + 57), zufall(nr + 83));
+    int art = int(fmod(nr.x * 3 + nr.y * 5 + 70, 8)); float bo = -b.y, t = zeit + z.x * 40;
+    float3 wand = z.y < .3 ? rgb(0x7a4436) : z.y < .55 ? rgb(0x54485e) : z.y < .8 ? rgb(0x4a5a58) : rgb(0x8a6844);
+    bool schlaf = art == 3;
+    float an = schlaf ? .30 : .9 + .1 * z.w;
+    float3 c = wand * (.70 + .10 * step(.5, frac(q.x * 60))) * an;
+    c += rgb(0xffb070) * .42 * exp(-length(q - float2(0, b.y)) * 20) * an;
+    if (!schlaf) { box(c, q, float2(0, b.y - .008), float2(.0008, .008), rgb(0x1a1212), px); box(c, q, float2(0, b.y - .018), float2(.008, .003), rgb(0xffe0a8), px); }
+    float g = .0062, blink = step(.95, frac(t * .23)); float y0 = bo + .021;
+    float3 holz = rgb(0x4a2c22), dunkel = rgb(0x1a1418);
+    if (art == 0) {
+        // Schreibtisch: tippt Code
+        box(c, q, float2(.030, bo + .017), float2(.030, .002), holz, px); box(c, q, float2(.054, bo + .008), float2(.002, .008), holz, px); box(c, q, float2(.006, bo + .008), float2(.002, .008), holz, px);
+        box(c, q, float2(.036, bo + .040), float2(.022, .016), dunkel, px); box(c, q, float2(.036, bo + .021), float2(.003, .004), dunkel, px);
+        float2 k = (q - float2(.016, bo + .053)) / float2(.0021, -.0042); 
+        if (k.x > 0 && k.x < 19 && k.y > 0 && k.y < 6.2) { float ze = floor(k.y) + floor(t * .8), l = 4 + 14 * zufall(float2(ze, z.x)); c += (zufall(float2(ze, 3)) < .4 ? TON : zufall(float2(ze, 3)) < .7 ? CREME : rgb(0x8fc0a0)) * step(k.x, l) * step(.35, frac(k.y)) * step(.12, zufall(floor(k) + ze)) * .9; }
+        tier(c, q, float2(-.030, y0 + .001 * step(.5, frac(t * 5))), g, px, 0, .3 * step(.5, frac(t * 5)), blink);
+    } else if (art == 1) {
+        // Bücherwand, liest auf und ab
+        [loop] for (int i = 0; i < 3; i++) { float yb = bo + .018 + i * .030; box(c, q, float2(0, yb + .0), float2(b.x * .92, .0014), holz, px);
+            float bx = (q.x + b.x * .9) / .0052, n = floor(bx), h = .010 + .012 * zufall(float2(n, nr.x + i * 7 + nr.y * 3)); float f = zufall(float2(n, i + nr.x));
+            if (abs(q.x) < b.x * .9 && i > 0 && q.y > yb && q.y < yb + h && frac(bx) > .12) c = f < .3 ? TON * .85 : f < .5 ? CREME * .8 : f < .7 ? rgb(0x3f5a66) : f < .85 ? rgb(0xc99a4a) : rgb(0x6a3040); }
+        tier(c, q, float2(.040 * sin(t * .3), y0), g, px, t * 6, 0, blink);
+    } else if (art == 2) {
+        // Gewächshaus
+        [loop] for (int i = 0; i < 4; i++) { float x = -.004 + i * .020, hh = .022 + .018 * zufall(float2(i, z.x * 9)); float2 v = q - float2(x, bo); 
+            float st = abs(v.x - .003 * sin(v.y * 90 + t * .6 + i)) - .0009; c = lerp(c, rgb(0x5f8a5a), smoothstep(px, -px, max(st, max(.010 - v.y, v.y - .010 - hh))));
+            c = lerp(c, i % 2 ? TON : rgb(0xffd9a0), smoothstep(px, -px, funke(drehen(v - float2(.003 * sin((.010 + hh) * 90 + t * .6 + i), .012 + hh), t * .1) / .0085) * .0085)); box(c, q, float2(x, bo + .006), float2(.0065, .006), rgb(0x9a5038), px); }
+        tier(c, q, float2(-.046, y0), g, px, 0, .5 + .3 * sin(t * 1.5), blink);
+        float2 r = q - float2(-.012, bo + .030); c += rgb(0xa0d8ff) * step(abs(r.x), .005) * step(abs(r.y), .012) * step(.6, frac(r.y * 170 + t * 5)) * step(.4, frac(r.x * 420)) * .7;
+    } else if (art == 3) {
+        // Schläft unter der Decke, Mond im Fenster
+        box(c, q, float2(-.040, .014), float2(.018, .018), rgb(0x1c2444), px); c = lerp(c, rgb(0xf6e8c8), smoothstep(px, -px, length(q - float2(-.037, .018)) - .007)); box(c, q, float2(-.040, .014), float2(.0008, .018), holz, px);
+        box(c, q, float2(.022, bo + .008), float2(.044, .004), holz, px); box(c, q, float2(.064, bo + .014), float2(.002, .014), holz, px);
+        float at = .0012 * sin(t * 1.2); tier(c, q, float2(.036, bo + .031 + at), g, px, 0, 0, 1); c = lerp(c, c * .55, .8);
+        box(c, q, float2(.020, bo + .019 + at * .5), float2(.042, .009), rgb(0x9a5a4a) * .7, px);
+        [unroll] for (int i = 0; i < 3; i++) { float s = frac(t * .22 + i / 3.0); float2 v = (q - float2(.050 - .025 * s, bo + .055 + .035 * s)) / (.006 + .008 * s); v.y = -v.y; c += CREME * schrift(v * float2(1, .5) + .5, 122, px / (.012 + .016 * s)) * sin(PI * s) * .8; }
+    } else if (art == 4) {
+        // Teeküche mit dampfender Kanne
+        box(c, q, float2(.034, bo + .012), float2(.036, .012), rgb(0x5a3a30), px); box(c, q, float2(.034, bo + .025), float2(.038, .0016), CREME * .7, px);
+        box(c, q, float2(.030, bo + .034), float2(.009, .007), TON, px); box(c, q, float2(.042, bo + .036), float2(.004, .0015), TON, px); box(c, q, float2(.030, bo + .0425), float2(.005, .0012), TON * .7, px); box(c, q, float2(.060, bo + .030), float2(.004, .0035), CREME, px);
+        float2 v = q - float2(.030, bo + .045); c += CREME * .35 * smoothstep(.006, 0, abs(v.x - .005 * sin(v.y * 130 - t * 2))) * smoothstep(0, .008, v.y) * smoothstep(.045, .01, v.y);
+        tier(c, q, float2(-.034, y0), g, px, 0, .5 + .5 * sin(t * .9), blink);
+    } else if (art == 5) {
+        // Serverraum
+        [loop] for (int i = 0; i < 3; i++) { float2 m = float2(.012 + i * .024, bo + .036); box(c, q, m, float2(.0105, .036), dunkel, px); float2 k = (q - m + float2(.0085, .032)) / float2(.0042, .0058), j = floor(k), f = frac(k); if (j.x >= 0 && j.x < 4 && j.y >= 0 && j.y < 11 && f.x > .3 && f.y > .4) c += (zufall(j + i * 9) < .6 ? TON : rgb(0x8fe0b0)) * step(.35, frac(zufall(j + i * 5 + nr) * 7 + zeit * (.5 + zufall(j + i)))) ; }
+        tier(c, q, float2(-.040 + .006 * sin(t * .5), y0), g, px, t * 4, .4 + .4 * sin(t * 2), blink);
+    } else if (art == 6) {
+        // Werkstatt: malt einen Funken an die Staffelei
+        box(c, q, float2(.034, .002), float2(.026, .026), CREME * .92, px); float m = funke((q - float2(.034, .002)) / .020) * .020;
+        float w = frac(atan2(q.y - .002, q.x - .034) / TAU + .25), f = smoothstep(0, .8, frac(t * .04)); c = lerp(c, TON, smoothstep(px, -px, m) * step(w, f)); box(c, q, float2(.020, bo + .015), float2(.0013, .017), holz, px); box(c, q, float2(.048, bo + .015), float2(.0013, .017), holz, px);
+        tier(c, q, float2(-.030, y0), g, px, 0, .5 + .5 * sin(t * 2.3), blink);
+    } else {
+        // Zwei tanzen unter Lichterkette
+        float k = q.y - b.y + .020 + .008 * cos(q.x * 38); c = lerp(c, dunkel, smoothstep(px, -px, abs(k) - .0005)); float n = floor(q.x / .012); float2 l = float2(frac(q.x / .012) * .012 - .006, k + .003);
+        c += (fmod(abs(n), 2) < 1 ? rgb(0xffd080) : TON) * (exp(-length(l) * 420) * 1.6) * (.5 + .5 * sin(zeit * 2 + n));
+        float hu = abs(sin(t * 3)) * .008; tier(c, q, float2(-.032, y0 + hu), g, px, t * 6, .5 + .5 * sin(t * 6), blink); tier(c, q, float2(.032, y0 + .008 - hu), g * .9, px, t * 6 + 2, .5 - .5 * sin(t * 6), 0);
+    }
+    box(c, q, float2(0, bo + .001), float2(b.x, .001), rgb(0x2a1a1c), px);
+    return c;
+}
+float3 hintergrund(float2 uv, float2 p) {
+    float px = .8 / groesse.y; float2 q = p + maus * .010 - float2(0, -.0195);
+    float2 v = q / ZELLE + .5, nr = floor(v); float2 l = (v - nr - .5) * ZELLE;
+    // Halle belegt 3 x 2 Zellen in der Mitte des breiten Monitors
+    float3 erde = lerp(rgb(0x1a1214), rgb(0x2c1c1a), wolken(p * 14, 4)); erde += rgb(0x5a3a30) * .35 * step(.90, rauschen(p * 90));
+    bool saal = abs(nr.x) <= 1 && (nr.y == -1 || nr.y == -2);
+    if (saal) { l = q - float2(0, -1.5 * ZELLE.y); float d = kasten(l, 0, float2(ZELLE.x * 1.5, ZELLE.y) - .006); return d < 0 ? halle(l, px) : erde; }
+    float d = kasten(l, 0, ZELLE * .5 - .006);
+    // Leitern und Türen verbinden die Zimmer
+    float leer = zufall(nr + 5);
+    float3 c = d < 0 ? zimmer(l, nr, px) : erde;
+    if (d >= 0 && abs(l.y + ZELLE.y * .5 - .022) < .016 && zufall(float2(floor(v.x + .5), nr.y)) < .6) c = rgb(0x3a2420);
+    float schein = d >= 0 ? exp(-d * 260) : 0;
+    return c + rgb(0xff9a60) * schein * .10;
+}
+Teil teil(uint id, float4 z) {
+    Teil t = (Teil)0; float s = frac(z.y + zeit * .02 * (1 + z.z));
+    if (id < 500) { float w = z.x * TAU; t.ort = float2(0, -.19) + float2(cos(w), sin(w) * .5) * (.05 + .20 * s); t.farbe = rgb(0xffc080) * .8 * sin(PI * s); }
+    else { t.ort = float2((z.x - .5) * 1.7, z.w - .5) + .01 * float2(sin(zeit * .4 + 30 * z.z), cos(zeit * .3 + 40 * z.y)); t.farbe = rgb(0xffd0a0) * .22; }
+    t.groesse = .0009 + .0012 * z.z; return t;
+}

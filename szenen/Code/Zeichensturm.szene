@@ -1,0 +1,72 @@
+// Ein Tornado aus Quelltext zieht über die Ebene; im letzten Haus brennt noch ein Bildschirm
+// partikel: 9000
+// text: use std::collections::HashMap;   // everything starts somewhere
+// text: pub async fn dream(world: &mut World) -> Result<Light> {
+// text:     let mut ideas = HashMap::new();
+// text:     for (i, spark) in world.sparks().enumerate() {
+// text:         ideas.insert(i, spark.ignite(0.42)?);   // warm up
+// text:     }
+// text:     while let Some(bug) = world.next_bug().await {
+// text:         match bug.kind { Kind::Moth => bug.set_free(), _ => fix(bug) }
+// text:     }
+// text:     Ok(ideas.into_values().sum())
+// text: }
+// text: def fib(n): return n if n < 2 else fib(n - 1) + fib(n - 2)
+// text: SELECT star, mass FROM sky WHERE mass > 1.4 ORDER BY age;
+// text: const loop = async () => { await tick(16); render(scene); loop(); }
+// text: git commit -m "make it work, make it right, make it fast"
+// text: #include <stdio.h>   int main(void) { puts("hello, world"); }
+// text: struct Node { value: u64, next: Option<Box<Node>>, seen: bool }
+// text: if (coffee.empty()) { throw new Error("418 I am a teapot"); }
+// text: let answer = 6 * 7;   // do not touch, nobody knows why it works
+// text: export default function App() { return "still compiling"; }
+// text: cargo test --release && git push origin main   # friday 17:59
+static const float BODEN = -.33;
+float mitte(float y) { float h = saturate((y - BODEN) / .8); return .02 + .055 * sin(y * 7 - zeit * .55) * (1 - h * .6) + .10 * sin(zeit * .13) * (1 - h) + maus.x * .02; }
+float weite(float y) { float h = max(y - BODEN, 0); return .020 + .10 * h + .56 * pow(h, 2.5) + .05 * exp(-h * 26); }
+float blitz(float n) { float t = zeit * .33 + n * 4.1, i = floor(t), f = frac(t); return step(.45, zufall(float2(i, n))) * exp(-f * 13) * (.55 + .45 * step(.5, frac(f * 21))); }
+float3 hintergrund(float2 uv, float2 p) {
+    float px = 1 / groesse.y; float hz = BODEN + .035; float hell = blitz(0) + blitz(1);
+    float3 c = lerp(rgb(0xd8b050), rgb(0x2c4a48), smoothstep(hz, hz + .26, p.y)); c = lerp(c, rgb(0x0c1a20), smoothstep(hz + .15, .5, p.y));
+    // Superzelle: die Wolken drehen sich um den Rüssel
+    float2 m = float2(mitte(.5), .56), v = (p - m) * float2(1, 2.1); float r = length(v), w = atan2(v.y, v.x) + 1.1 / (r + .25) + zeit * .05;
+    float2 k = float2(cos(w), sin(w)) * r; float n1 = wolken(k * 4.2 + 9, 6), n2 = wolken(k * 4.2 + 9 + float2(.10, .22), 6), dk = smoothstep(.02, .30, p.y + (n1 - .5) * .34 - .10 * exp(-pow((p.x - m.x) * 3, 2)) * -1);
+    float3 wk = lerp(rgb(0x0b1418), rgb(0x5a7a72), saturate(.42 + (n1 - n2) * 3)) + rgb(0xe0b860) * .30 * saturate((n2 - n1) * 3) * smoothstep(.35, .05, p.y); wk += rgb(0xc8d8ff) * hell * (.20 + .5 * n1) * exp(-abs(p.x - .25) * 1.4);
+    c = lerp(c, wk, dk);
+    [loop] for (int b = 0; b < 2; b++) {
+        float h = blitz(b); if (h < .01) continue; float i = floor(zeit * .33 + b * 4.1), x0 = (b ? .62 : -.60) + .16 * (zufall(float2(i, b)) - .5), l = p.x - x0 - .10 * (wolken(float2(p.y * 9, i), 5) - .5) * 2 - (p.y - hz) * .2 * (zufall(i) - .5);
+        float da = smoothstep(hz - .01, hz, p.y) * smoothstep(.36, .2, p.y); c += rgb(0xd0dcff) * h * da * (1.8 * smoothstep(.003, .0007, abs(l)) + .30 * exp(-abs(l) * 42));
+    }
+    // Ebene: Felder aus Code
+    if (p.y < hz) {
+        float z = .11 / (hz - p.y + .004); float2 g = float2(p.x * z * 15 + 32, -z * 7); float3 t = code(g + float2(0, 90), px * z * z / .11 * 7 * .8); float fern = exp(-z * .32);
+        float3 f = lerp(rgb(0x6a6a34), rgb(0x18231c), saturate((hz - p.y) * 8)); f *= .75 + .5 * wolken(float2(p.x * z * 3, z * 3), 3); f += lerp(dot(t, .4), t, .4) * rgb(0xffe8a0) * .55 * fern; f += rgb(0xc8d8ff) * hell * .10;
+        float sch = exp(-pow((p.x - mitte(BODEN)) * 5, 2) - pow((p.y - BODEN) * 16, 2)); f *= 1 - .6 * sch; c = f;
+    }
+    // Haus mit leuchtendem Fenster
+    float2 hs = (p - float2(-.335, BODEN + .003)) / .040; float ha = max(kasten(hs, float2(0, .38), float2(.62, .40)), -9), da1 = max(abs(hs.x) * .62 + hs.y - 1.28, .74 - hs.y), haus = min(min(ha, da1), kasten(hs, float2(.36, 1.05), float2(.09, .28)));
+    c = lerp(c, rgb(0x0a0d0e), smoothstep(px / .04, -px / .04, haus)); float2 fe = hs - float2(-.12, .42); float fk = kasten(fe, 0, float2(.24, .17)); c += rgb(0x5affc0) * (.25 * exp(-length(fe) * 2.2));
+    if (fk < 0) c = rgb(0x0c3a2c) + rgb(0x7affc8) * (.35 + schrift(frac(float2(fe.x * 8, -fe.y * 4)), 33 + uint(zufall(floor(float2(fe.x * 8, -fe.y * 4)) + floor(zeit * 3)) * 90), px / .04 * 4));
+    // Rüssel: Rückseite, dann Vorderseite
+    float y = p.y; if (y > BODEN - .02) {
+        float R = weite(y), u = (p.x - mitte(y)) / R, rau = (wolken(float2(u * 2 - zeit * .8, y * 9 - zeit * .3), 4) - .5) * .5; float a = abs(u) + rau * .55;
+        float dicht = smoothstep(1.12, .82, a) * smoothstep(BODEN - .02, BODEN + .02, y);
+        c = lerp(c, rgb(0x141a1c), dicht * .55 * smoothstep(.62, .3, y));
+        [loop] for (int s = 0; s < 2; s++) {
+            float uu = clamp(u * (s ? 1 : 1.0), -.999, .999), w1 = asin(uu); if (!s) w1 = PI - w1; float um = w1 / TAU + -zeit * .16 + y * 1.3; float eh = .0175 * (1 + R * .9), zl = (.5 - y - .05 * cos(w1)) / eh; float n = max(floor(R * TAU / (eh * .5) / 32 + .5), 1) * 32;
+            float reihe = floor(zl); float3 t = code(float2(um * n + reihe * 17, reihe + frac(zl) + 5), px / eh * max(1, .5 / max(cos(asin(uu)), .15)));
+            float str = wolken(float2(um * 9 + 3 * s, y * 16 + um * 4), 4), li = saturate(.55 - u * .62 * (s ? 1 : -1)); float3 st = lerp(rgb(0x1a2426), rgb(0xb8a878), li * str * 1.25);
+            float de = dicht * (s ? .30 + .75 * smoothstep(.40, .62, str) : .5); c = lerp(c, st, saturate(de) * .85); c += lerp(dot(t, .4), t, .7) * rgb(0xfff0c8) * dicht * (s ? .95 : .22) * (.35 + .8 * li) * smoothstep(.55, .25, y);
+        }
+        c += rgb(0xffe0a0) * .12 * smoothstep(.25, 0, abs(a - .95)) * smoothstep(.3, -.2, y);
+    }
+    // Staub am Boden
+    float2 st = p - float2(mitte(BODEN), BODEN); float sw = wolken(float2(st.x * 9 - zeit * .7, st.y * 14 + zeit * .2), 5); c = lerp(c, rgb(0xa88a58), saturate(1.5 * exp(-pow(st.x * 6.0, 2) - pow(max(st.y, -st.y * 2) * 16, 2)) * (sw + .1)));
+    return c;
+}
+Teil teil(uint id, float4 z) {
+    Teil t = (Teil)0; bool nah = id % 5 != 0; float s = frac(z.y + zeit * (.030 + .04 * z.z)), y = BODEN + (nah ? pow(s, .8) * .82 : .03 + .10 * s), R = weite(y) * (nah ? .95 + .45 * z.x * z.x : 1) + (nah ? 0 : .04 + .30 * z.x * z.x);
+    float w = z.w * TAU + zeit * (.55 + .16 / (R + .04)); float vorn = -sin(w); t.ort = float2(mitte(y) + cos(w) * R, y - vorn * .05 * sqrt(R));
+    uint c1 = 33 + id * 7 % 93; bool b = id % 3 != 1; t.form = b ? c1 : 0; t.groesse = b ? (.0034 + .0034 * z.z) * (1 + .5 * vorn) : .0010 + .0012 * z.z; float k = w * 1.5 + 9 * z.z; t.strecke = b ? float2(cos(k), sin(k)) * 1e-5 : float2(.004, 0);
+    t.farbe = lerp(rgb(0xffe2a0), rgb(0x9ad8c8), z.z) * (vorn > 0 ? .62 : .14) * sin(PI * s); return t;
+}

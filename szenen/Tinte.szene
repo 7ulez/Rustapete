@@ -1,0 +1,27 @@
+// Farbige Tinte, die sich langsam in Wasser entfaltet
+// partikel: 700
+float3 hintergrund(float2 uv, float2 p) {
+    float t = zeit * .035;
+    float2 q = p * 1.35 + maus * .06;
+    float2 m = p - maus; q += m * .10 * exp(-dot(m, m) * 14);
+    float2 a = float2(wolken(q + t, 5), wolken(q + float2(5.2, 1.3) - t * .7, 5));
+    float2 b = float2(wolken(q + 3.2 * a + float2(1.7, 9.2) + t * 1.3, 5), wolken(q + 3.2 * a + float2(8.3, 2.8) - t, 5));
+    float f = wolken(q + 3.4 * b, 6);
+    float3 c = lerp(rgb(0x0b0d24), rgb(0x1f3f9a), smoothstep(.25, .62, f));
+    c = lerp(c, rgb(0x14b8b0), smoothstep(.42, .80, a.x) * .75 * smoothstep(.3, .6, f));
+    c = lerp(c, rgb(0xe0357f), smoothstep(.46, .70, b.y) * .85);
+    c = lerp(c, rgb(0xffa552), smoothstep(.52, .74, b.x) * smoothstep(.40, .70, f) * .85);
+    // Feine Falten durch das Relief
+    float falte = f * f * f + .55 * f * f + .55 * f;
+    c *= .30 + 1.9 * falte;
+    return c / (1 + .25 * c) * (1.05 - .45 * dot(p, p));
+}
+Teil teil(uint id, float4 z) {
+    Teil t = (Teil)0;
+    if (zuviel(id)) return t;
+    float2 o = z.xy + zeit * .004 * (z.zw - .5);
+    t.ort = (frac(o) - .5) * float2(seiten + .1, 1.1) + .04 * float2(sin(zeit * .15 + 30 * z.z), cos(zeit * .12 + 30 * z.w)) + maus * .05 * z.w;
+    t.groesse = .0010 + .0022 * z.w * z.w;
+    t.farbe = rgb(0xffe6d0) * .5 * pow(.5 + .5 * sin(zeit * (.3 + z.z) + 50 * z.x), 3);
+    return t;
+}

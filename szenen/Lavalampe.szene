@@ -1,0 +1,34 @@
+// Weiche Tropfen steigen, verschmelzen und sinken
+float3 kugel(int i) {
+    float4 z = zufall4(i + 21);
+    float t = zeit * (.035 + .045 * z.x) + z.y * TAU;
+    float y = sin(t) * .52 + .06 * sin(t * 2.7 + z.w * 9);
+    float breit = min(seiten * .5, 1.1);
+    float x = ((i + .5) / 16 * 2 - 1) * breit + .10 * sin(zeit * .07 * (1 + z.z) + 9 * z.w);
+    return float3(x, y, (.07 + .085 * z.z) * min(1, sqrt(seiten / 1.7))); // Hochformat: kleinere Tropfen
+}
+float feld(float2 p) {
+    float s = 0;
+    [loop] for (int i = 0; i < 16; i++) { float3 k = kugel(i); float2 d = p - k.xy; s += k.z * k.z / (dot(d, d) + .0006); }
+    float2 m = p - maus; s += .0035 / (dot(m, m) + .003);
+    s += .010 / (pow(p.y + .56, 2) + .004) * .55 + .010 / (pow(.56 - p.y, 2) + .004) * .35;
+    return s;
+}
+float3 hintergrund(float2 uv, float2 p) {
+    float3 c = lerp(rgb(0x2a0d45), rgb(0x0d0820), uv.y);
+    c += rgb(0xff4d7a) * .20 * exp(-3.2 * (p.y + .5)) + rgb(0x5a35d0) * .16 * exp(-3 * (.5 - p.y));
+    float f = feld(p), e = .004;
+    float2 g = float2(feld(p + float2(e, 0)) - f, feld(p + float2(0, e)) - f) / e;
+    float w = length(g) / groesse.y * 1.2 + 1e-4;
+    float innen = smoothstep(1.35 - w, 1.35 + w, f);
+    c += lerp(rgb(0xff3d7f), rgb(0xffa040), uv.y) * .30 * smoothstep(.45, 1.35, f) * (1 - innen);
+    // u läuft vom Rand (1) zur Mitte (0) jedes Tropfens; an Verschmelzungen wird die Fläche flach.
+    float u = 1.35 / f; float2 gu = -g * u / f * .085;
+    float3 n = float3(gu / sqrt(1 + dot(gu, gu)) * sqrt(saturate(u)), 0); n.z = sqrt(saturate(1 - dot(n, n)));
+    float3 a = lerp(rgb(0xff8a30), rgb(0xf0286e), smoothstep(.0, .75, 1 - uv.y));
+    a = lerp(a, rgb(0x9a35e8), smoothstep(.55, 1.0, 1 - uv.y));
+    float3 k = a * (.55 + .55 * saturate(dot(n, normalize(float3(-.3, -.7, .65)))));
+    k += rgb(0xffd9a0) * .30 * pow(saturate(dot(n, normalize(float3(-.45, .6, .66)))), 14);
+    k += a * .5 * pow(1 - n.z, 2);
+    return lerp(c, k, innen);
+}

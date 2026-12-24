@@ -1,0 +1,71 @@
+// Kois ziehen durch einen nächtlichen Teich, auf dem Funken als Laternen treiben
+// partikel: 1500
+float4 koi(float2 p, int i, float px) {
+    float4 z = zufall4(i * 7 + 3), y = zufall4(i * 7 + 400);
+    float2 m = float2((i % 5 - 2) * .30 + (z.x - .5) * .16, -.13 + (z.y - .5) * .30 + (i % 5 == 2 ? .16 : 0)); float R = .13 + .20 * z.z, L = .062 + .046 * y.x, s = y.y < .5 ? 1 : -1;
+    float2 v = p - m; float r = length(v); if (abs(r - R) > L * .9) return 0;
+    float a0 = zeit * (.022 + .016 * y.z) / R * s + y.w * TAU + .3 * sin(zeit * .13 + i);
+    float da = atan2(v.y, v.x) - a0; da -= TAU * floor(da / TAU + .5);
+    float a = da * R / L * s; if (a > 1.1 || a < -2) return 0;
+    float schwung = .17 * sin(a * 2.4 + zeit * (2.2 + y.z) + i * 2) * saturate(.55 - a * .5);
+    float b = (r - R) / L + schwung, w = px / L;
+    float brt = .27 * sqrt(saturate(1 - a)) * pow(saturate((a + 1.12) / 2.12), .85) * 1.55;
+    float leib = a > -1.12 ? abs(b) - brt : 1;
+    // Schwanz- und Brustflossen
+    float st = saturate((-a - .92) / .85); float schw = (a < -.92 && a > -1.78) ? abs(b + .05 * sin(zeit * 2.2 + i * 2 - 1.5)) - (.05 + .36 * st * (1 - .45 * exp(-abs(b) * 12))) : 1;
+    float2 f = float2(a - .32, abs(b) - .20); f = drehen(f, .62 + .18 * sin(zeit * 1.6 + i)); float fl = length(float2((f.x + .18) * .8, f.y * 1.0 - .10) / float2(.24, .16)) - 1; fl = (abs(b) > .1) ? fl * .16 : 1;
+    float4 c = 0;
+    float strahlen = .65 + .35 * sin((abs(schw) < 1 ? b * 70 : 0) + f.y * 90);
+    float3 grund = y.z < .72 ? CREME * 1.02 : TON;
+    float fa = max(smoothstep(w, -w, schw), smoothstep(w, -w, fl)); c = float4(lerp(grund, TON, .25) * strahlen, fa * .62);
+    float la = smoothstep(w, -w, leib);
+    if (la > 0) {
+        float n = wolken(float2(a * 1.5 + i * 5, b * 2.2 + i), 3); float3 k = lerp(grund, y.z < .72 ? rgb(0xe0592e) : rgb(0x2a1c1a), smoothstep(.50, .54, n));
+        if (y.x > .6) k = lerp(k, rgb(0x1a1618), smoothstep(.66, .69, wolken(float2(a * 3 + 9 + i, b * 4), 3)));
+        float2 sch = float2(a * 15, b * 15 + .5 * fmod(floor(a * 15) + 60, 2)); k *= .90 + .14 * smoothstep(.2, .5, length(frac(sch) - .5)) * step(a, .55);
+        k *= .52 + .55 * sqrt(saturate(1 - pow(b / max(brt, .01), 2))); k += .18 * exp(-b * b * 260) * step(a, .7);
+        float au = length(float2(a - .80, abs(b) - .115)) - .032; k = lerp(k, rgb(0x0c0808), smoothstep(w, -w, au));
+        c = float4(lerp(c.rgb, k, la), max(c.a, la));
+    }
+    return c;
+}
+float2 laterne(int i) { float4 z = zufall4(i + 60); return float2((i - 3) * .235 + .05 * (z.x - .5) + .02 * sin(zeit * .07 + i * 2), (i == 3 ? .24 : i % 2 ? -.22 : -.06) + .12 * (z.y - .5) + .015 * sin(zeit * .09 + i)); }
+float3 hintergrund(float2 uv, float2 p) {
+    float px = 1 / groesse.y;
+    // Wasser verzerrt alles darunter
+    float2 v = p * 9; float n1 = rauschen(v + zeit * .22), n2 = rauschen(v * 1.3 - zeit * .18 + 7); float2 k = p + (float2(n1, n2) - .5) * .010;
+    float3 c = lerp(rgb(0x0a2024), rgb(0x123a38), wolken(k * 3 + 2, 4));
+    float2 st = k * 16, j = floor(st); float kies = 1;
+    [unroll] for (int a = -1; a <= 1; a++) [unroll] for (int b = -1; b <= 1; b++) { float2 g = j + float2(a, b); float h = zufall(g); kies = min(kies, length(st - g - zufall2(g)) / (.32 + .30 * h)); }
+    c *= .72 + .42 * smoothstep(1.0, .55, kies);
+    float kau = pow(1 - abs(2 * rauschen(k * 13 + zeit * .15) - 1), 7) + pow(1 - abs(2 * rauschen(k * 17 - zeit * .13 + 40) - 1), 7);
+    c += rgb(0x5fb8a4) * .10 * kau;
+    [loop] for (int i = 0; i < 7; i++) { float d = length(k - laterne(i)); c += rgb(0xff9a5a) * (.40 * exp(-d * 13) + .05 * exp(-d * 4)); }
+    [loop] for (int f = 0; f < 15; f++) {
+        float4 s = koi(k + float2(-.012, .018), f, px * 9); c *= 1 - .50 * s.a;
+        s = koi(k, f, px); c = lerp(c, s.rgb * (.82 + .25 * kau), s.a * .96);
+    }
+    // Regentropfenringe
+    [loop] for (int r = 0; r < 9; r++) { float t = zeit * .22 + r * .37, n = floor(t); t = frac(t); float2 o = (zufall2(float2(n, r)) - .5) * float2(1.6, .9); float d = length(p - o) - t * .13; c += rgb(0xbfe8dc) * .20 * (1 - t) * (exp(-d * d * 60000) + .6 * exp(-pow(d + .012, 2) * 60000)); }
+    // Seerosenblätter
+    [loop] for (int b2 = 0; b2 < 26; b2++) {
+        float4 z = zufall4(b2 + 210); float x = (z.x - .5) * 1.66; float2 o = float2(x, z.y - .5) ; o += .006 * float2(sin(zeit * .2 + b2), cos(zeit * .17 + b2)) + maus * .012; float R = .026 + .036 * z.z;
+        float2 q = p - o; float d = length(q); if (d > R * 1.6) continue; float w = atan2(q.y, q.x) + z.w * TAU + .1 * sin(zeit * .15 + b2); float kerb = abs(w - TAU * floor(w / TAU + .5));
+        float s = length(q + float2(-.006, .009)); c *= 1 - .4 * smoothstep(R * 1.05, R * .9, s); 
+        float rand = max(d - R * (1 + .012 * sin(w * 9)), (.20 - kerb) * d); float3 g = lerp(rgb(0x1f5a44), rgb(0x5a8a4a), z.w) * (.55 + .45 * d / R); g *= .86 + .2 * smoothstep(.30, .0, abs(frac(w / TAU * 16) - .5)); g += rgb(0xc8a06a) * .30 * smoothstep(R * .90, R, d);
+        c = lerp(c, g * .85, smoothstep(px, -px, rand));
+        if (z.w > .72) { float bl = abs(cos(atan2(q.y, q.x) * 4)); float rb = d - R * .55 * (.55 + .45 * bl); c = lerp(c, lerp(rgb(0xffe8d8), rgb(0xf0a08a), saturate(d / R * 1.7)), smoothstep(px, -px, rb)); c = lerp(c, rgb(0xffc860), smoothstep(px, -px, d - R * .13)); }
+    }
+    // Schwimmende Funkenlaternen
+    [loop] for (int l = 0; l < 7; l++) {
+        float R = l == 3 ? .060 : .030 + .010 * zufall(l + 3.0); float2 q = p - laterne(l) + maus * .014; float d = funke(drehen(q, zeit * .05 * (l % 2 ? 1 : -1) + l) / R) * R; if (d > .3) continue;
+        c += rgb(0xffa060) * .55 * exp(-max(d, 0) * 60); c = lerp(c, lerp(rgb(0xfff4dc), rgb(0xffa468), smoothstep(0, R, length(q))), smoothstep(px, -px, d));
+    }
+    return c;
+}
+Teil teil(uint id, float4 z) {
+    Teil t = (Teil)0;
+    if (id < 90) { float s = frac(z.x + zeit * .004); t.ort = float2(-.9 + 1.8 * s, z.y - .5) + .03 * float2(sin(zeit * .1 + 30 * z.z), cos(zeit * .12 + 30 * z.w)); t.groesse = .007 + .004 * z.z; t.form = 3; float w = z.w * TAU + zeit * .1; t.strecke = float2(cos(w), sin(w)) * 1e-5; t.deckung = .95; t.farbe = lerp(rgb(0xf6b8a0), CREME, z.z) * .8; return t; }
+    float s = frac(z.y + zeit * .02 * (1 + z.z)); float2 o = laterne(id % 7);
+    float w = z.x * TAU + s * 2; t.ort = o + float2(cos(w), sin(w)) * (.03 + .16 * s); t.groesse = .0010 + .0016 * z.w; t.farbe = rgb(0xffc48a) * .7 * sin(PI * s); return t;
+}

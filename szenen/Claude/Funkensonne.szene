@@ -1,0 +1,44 @@
+// Der Claude-Funke als Sonne, deren Strahlen über alle Monitore fließen
+// partikel: 90000
+static const float2 M = float2(.01, -.10);
+float2 strahl(uint n, out float lang) {
+    float4 h = zufall4(n + 77); float a = (n + (h.x - .5) * .42) * TAU / 12 + .03 * sin(zeit * .21 + n);
+    float2 r = float2(cos(a), sin(a));
+    // Seitwärts weit bis auf die Hochkantmonitore, nach oben bis auf den oberen
+    lang = (.40 + .44 * abs(r.x) + .16 * max(r.y, 0)) * (.86 + .22 * h.y) * (1 + .05 * sin(zeit * .5 + n * 1.7));
+    return r;
+}
+float3 hintergrund(float2 uv, float2 p) {
+    float2 q = p - M - maus * .012; float d = length(q), px = 1 / groesse.y;
+    float3 c = lerp(NACHT * .55, float3(.035, .028, .035), smoothstep(.1, .9, d));
+    c += TON * (.34 * exp(-d * 4.2) + .10 * exp(-d * 1.5));
+    float w = atan2(q.y, q.x);
+    c += float3(1, .55, .32) * .10 * pow(rauschen(float2(w * 9, d * 1.5 - zeit * .10)), 3) * exp(-d * 1.6);
+    [loop] for (int i = 0; i < 3; i++) { float r = .30 + i * .20 + .008 * sin(w * 5 + zeit * .3 + i); c += TON * .10 * smoothstep(px * 1.6, 0, abs(d - r)) * (.4 + .6 * rauschen(float2(w * 3 + i, zeit * .1))); }
+    float f = funke(drehen(q, .03 * sin(zeit * .2)) / (.205 + .006 * sin(zeit * .8))) * .205;
+    c += float3(1, .5, .28) * .55 * exp(-max(f, 0) * 42);
+    float3 k = lerp(float3(1, .90, .74), float3(.95, .48, .30), smoothstep(0, .17, d)) * (.92 + .16 * wolken(q * 16 + zeit * .06, 4));
+    return lerp(c, k, smoothstep(px, -px, f));
+}
+Teil teil(uint id, float4 z) {
+    Teil t = (Teil)0; float4 y = zufall4(id + 100000);
+    if (id < 5000) {
+        // Glut, die spiralig aufsteigt
+        float s = frac(z.x + zeit * (.012 + .02 * z.y)), w = z.z * TAU + s * 1.5;
+        t.ort = M + float2(cos(w), sin(w)) * (.1 + .95 * s) + .02 * float2(sin(zeit * .5 + 40 * y.x), cos(zeit * .4 + 40 * y.y));
+        t.groesse = .0012 + .0022 * y.z * y.z; t.farbe = lerp(CREME, TON, y.w) * .8 * sin(PI * s) * (.4 + .6 * sin(zeit * (1 + y.x) + 30 * y.w));
+        return t;
+    }
+    float lang; float2 r = strahl(id % 12, lang), n = float2(-r.y, r.x);
+    float s = frac(z.x + zeit * (.018 + .030 * z.y)), quer = (y.x + y.y + y.z) / 1.5 - 1;
+    float breit = lerp(.014, .062, smoothstep(0, .8, s)) * sqrt(saturate((1 - s) * 5));
+    float welle = .010 * s * sin(s * 11 - zeit * .9 + id % 12);
+    t.ort = M + r * (.13 + (lang - .13) * s) + n * (quer * breit + welle) + maus * .012;
+    // Jede dritte Glut löst sich und kräuselt sich vom Strahl weg
+    if (id % 36 < 12) t.ort += n * (id % 24 < 12 ? 1 : -1) * .16 * pow(s, 1.6) * (1 + .5 * sin(s * 8 - zeit * .4 + id % 12)) * smoothstep(1.1, .7, s);
+    float kern = 1 - abs(quer);
+    t.groesse = .0011 + .0020 * y.w * y.w;
+    t.strecke = r * .004 * y.w;
+    t.farbe = lerp(float3(1, .80, .55), TON * float3(1, .8, .72), smoothstep(0, .55, s)) * (.12 + .42 * kern * y.w) * smoothstep(0, .06, s);
+    return t;
+}

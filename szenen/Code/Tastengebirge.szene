@@ -1,0 +1,82 @@
+// Flug über ein endloses Gebirge aus Tasten; am Himmel hängt die Escape-Taste
+// partikel: 2500
+// text: ESC
+static const float F = .95, HOR = .10;
+float3 bunt(float h) { return .5 + .5 * cos(TAU * (h + float3(0, .33, .67))); }
+float3 licht(float2 z) { return lerp(bunt(z.x * .018 + z.y * .022 - zeit * .06), 1, .10); }
+float weg() { return zeit * .9; }
+// Höher ragt hier keine Taste; darüber braucht man nicht genau zu rechnen.
+float grenze(float2 z) { return .85 + 14 * smoothstep(4, 22, abs(z.x + 3 * sin(z.y * .06))); }
+float hoehe(float2 z, float fern) {
+    float t = abs(z.x + 3 * sin(z.y * .06)), n = .60 * rauschen(z * .075 + 40) + .09 * sin(z.x * .31 + z.y * .23) + .16;
+    float berg = pow(saturate(n * 1.35 - .12), 2.2) * smoothstep(4, 22, t) * 19;
+    if (fern > 34) return .62 + berg;
+    float druck = pow(saturate(sin(zeit * (.6 + zufall(z)) + 60 * zufall(z + 5))), 24) * .30;
+    return .55 + berg + .25 * zufall(z + 2) * smoothstep(4, 9, t) - druck;
+}
+float runder(float3 q, float3 b, float r) { q = abs(q) - b + r; return length(max(q, 0)) + min(max(q.x, max(q.y, q.z)), 0) - r; }
+float esc(float3 q) { float schr = 1 - .16 * saturate(q.y + .5); q.xz /= schr; return runder(q, float3(1, .62, 1), .16) * .8 + .035 * smoothstep(.85, 0, length(q.xz)) * step(0, q.y); }
+float3 himmel(float2 p) {
+    float h = saturate((p.y - HOR) * 2.4);
+    float3 c = lerp(rgb(0x3a1a5c), rgb(0x070714), smoothstep(0, .75, h)) + rgb(0xff4f8a) * .34 * exp(-h * 7);
+    c += sterne(p, 44, .5) * h * 1.3;
+    float v = wolken(float2(p.x * 2.4 + zeit * .015, p.y * 5), 4); c += bunt(p.x * .7 - zeit * .03 + .1) * pow(v, 3) * .42 * h;
+    return c;
+}
+float3 hintergrund(float2 uv, float2 p) {
+    float px = 1 / groesse.y;
+    float3 r = float3((p.x - maus.x * .03) / F, (p.y - HOR) / F, 1), o = float3(.5 + maus.x * 1.5, 5.6 + maus.y, weg());
+    float3 c = himmel(p);
+    // Escape als Mond
+    float2 m = p - float2(.02, .315); float gl = length(m);
+    c += lerp(rgb(0xff5a8a), rgb(0x8a6cff), .5 + .5 * sin(zeit * .3)) * (.42 * exp(-gl * 9) + .10 * exp(-gl * 3));
+    if (gl < .2) {
+        float3 eo = float3(m / .088, -6), er = float3(0, 0, 1); float a = -.80 + .10 * sin(zeit * .5), b = .55 + .35 * sin(zeit * .23), t = 3.5; bool da = false; float3 q = 0, l = normalize(float3(-.4, .8, -.5));
+        eo.yz = drehen(eo.yz, -a); er.yz = drehen(er.yz, -a); l.yz = drehen(l.yz, -a); eo.xz = drehen(eo.xz, b); er.xz = drehen(er.xz, b); l.xz = drehen(l.xz, b);
+        [loop] for (int i = 0; i < 48 && t < 9; i++) { q = eo + er * t; float d = esc(q); if (d < .003) { da = true; break; } t += d; }
+        if (da) {
+            float2 h = float2(.01, 0); float3 n = normalize(float3(esc(q + h.xyy) - esc(q - h.xyy), esc(q + h.yxy) - esc(q - h.yxy), esc(q + h.yyx) - esc(q - h.yyx)));
+            float3 k = lerp(rgb(0xff4d6d), rgb(0xff8a5c), saturate(q.y + .5)) * (.30 + .85 * saturate(dot(n, l))) + pow(saturate(dot(reflect(er, n), l)), 30) * .6 + rgb(0x9a7cff) * pow(1 - saturate(dot(n, -er)), 3) * .8;
+            float2 g = float2(q.x * 1.75 + 1.5, .5 - q.z * .88); if (n.y > .7) k = lerp(k, 1, schrift(frac(float2(g.x, g.y)), buchstabe(0, int(floor(g.x))) & 255, px / .088) * step(0, g.y) * step(g.y, 1));
+            c = k;
+        }
+    }
+    // Tasten Feld für Feld abschreiten
+    float2 rz = r.xz; rz.x = abs(rz.x) < 1e-5 ? 1e-5 : rz.x;
+    float t0 = r.y < -.02 ? max(0, (o.y - 15) / -r.y) : 0; float2 z = floor(o.xz + rz * t0), s = sign(rz), dt = abs(1 / rz), sd = (z + max(s, 0) - o.xz) / rz; float t = t0;
+    [loop] for (int i = 0; i < 92; i++) {
+        float tn = min(sd.x, sd.y), y0 = o.y + r.y * t, y1 = o.y + r.y * tn; if (r.y > 0 && y0 > 15) break;
+        float H = 0;
+        if (min(y0, y1) < grenze(z) && min(y0, y1) < (H = hoehe(z, t))) {
+            float2 a = (z + .5 - o.xz - s * .455) / rz, b = (z + .5 - o.xz + s * .455) / rz; float ein = max(a.x, a.y), aus = min(b.x, b.y); float3 li = licht(z);
+            float th = ein; bool oben = false; float ye = o.y + r.y * ein;
+            if (ye > H && r.y < 0) { th = (H - o.y) / r.y; oben = true; }
+            float nebel = 1 - exp(-th * .024); float3 dunst = rgb(0x3a1a5c) + rgb(0xff4f8a) * .22, k = -1;
+            if (ein < aus && th < aus && th > 0 && (oben || (ye <= H && ye > 0))) {
+                float2 f = (o.xz + rz * th - z - .5) / .455;
+                if (oben) {
+                    float kante = smoothstep(.80, .97, max(abs(f.x), abs(f.y))), mulde = length(f);
+                    k = lerp(rgb(0x2c2d3c), rgb(0x191a25), saturate(mulde)) + .10 * f.y * (1 - kante) + kante * (.07 + .22 * li);
+                    uint b1 = 33 + uint(zufall(z + 3) * 93); float2 g = float2(f.x * .95 + .5, .5 - f.y * .48);
+                    k += li * 1.35 * schrift(g, b1, px * th / F * 1.05 * max(1, .5 / max(-r.y, .1))) * (.7 + .5 * pow(saturate(sin(zeit * .8 - length(z - float2(o.x, o.z + 12)) * .35)), 6));
+                } else {
+                    float tief = H - ye; k = rgb(0x12131c) * (a.x > a.y ? .8 : 1.5) + li * (.95 * exp(-ye * 2.2) + .16 * exp(-tief * 3) + .10 * exp(-tief * .4));
+                    float kn = abs(frac(tief / .8) - .5); if (H > 1.6) k += li * .10 * smoothstep(.46, .5, kn);
+                }
+                c = lerp(k, dunst, nebel); break;
+            }
+            float tb = -o.y / r.y; if (r.y < 0 && tb < tn && tb >= t) { c = lerp(li * 1.15, dunst, 1 - exp(-tb * .024)); break; }
+        }
+        if (sd.x < sd.y) { t = sd.x; sd.x += dt.x; z.x += s.x; } else { t = sd.y; sd.y += dt.y; z.y += s.y; }
+        if (t > 92) break;
+    }
+    return c;
+}
+Teil teil(uint id, float4 z) {
+    Teil t = (Teil)0;
+    // Angeschlagene Zeichen steigen auf
+    float s = frac(z.y + zeit * (.02 + .025 * z.z)); float tz = 4 + 30 * frac(z.w - zeit * .012);
+    float3 w = float3((z.x - .5) * 44, .6 + 9 * s, tz);
+    t.ort = float2(w.x / w.z * F, (w.y - 5.6) / w.z * F + HOR); t.form = id % 3 ? 0 : 33 + id % 93; t.groesse = (id % 3 ? .02 : .075) / w.z * F;
+    t.farbe = bunt(z.x + z.y) * .8 * sin(PI * s) * smoothstep(4, 7, tz) * smoothstep(34, 20, tz); return t;
+}

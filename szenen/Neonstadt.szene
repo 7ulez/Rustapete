@@ -1,0 +1,64 @@
+// Regennacht zwischen Neon-Hochhäusern, Gleiter ziehen vorbei
+// partikel: 2600
+float3 neon(float n) { return n < .3 ? rgb(0xff2e88) : n < .55 ? rgb(0x25e0ff) : n < .8 ? rgb(0x9b5cff) : rgb(0xffb13c); }
+float3 hintergrund(float2 uv, float2 p) {
+    float3 c = lerp(rgb(0x5a2168), rgb(0x0a0a24), smoothstep(-.35, .5, p.y));
+    c += rgb(0xff4f9a) * .22 * exp(-6 * abs(p.y + .16)) + rgb(0x2a5cff) * .10 * wolken(p * 2 + zeit * .02, 4);
+    [loop] for (int k = 0; k < 5; k++) {
+        float t = k / 4.0, raster = 15 - 2.6 * k;
+        float x = (p.x + maus.x * (.01 + .08 * t) + k * 5.7) * raster, i = floor(x), f = frac(x);
+        float4 z = zufall4(uint(i + 500) * 7 + k * 911);
+        float hoch = -.10 - .10 * t + .42 * z.x * (1 - .30 * t) + (z.y > .7 ? .05 : 0);
+        float rand = .03 + .10 * z.z;
+        float innen = step(rand, f) * step(f, 1 - rand);
+        float y = p.y - maus.y * .01 * t;
+        // Antenne mit rotem Licht
+        float px = raster / groesse.y;
+        if (z.y > .6 && abs(f - .5) < px * 1.2 && y < hoch + .07 && y > hoch) c = lerp(rgb(0x2a1a48), rgb(0x04040c), t);
+        if (z.y > .6) c += rgb(0xff3040) * exp(-length(float2((f - .5) / raster, y - hoch - .07)) * 260) * (.5 + .5 * sin(zeit * 1.5 + 20 * z.w));
+        if (innen < .5 || y > hoch) continue;
+        float3 b = lerp(rgb(0x3b1d5c), rgb(0x05050f), pow(t, .7));
+        b += lerp(rgb(0xff4f9a), rgb(0x2a7cff), z.w) * .07 * smoothstep(.3, 0, abs(f - rand)) * (1 - .4 * t);
+        // Fenster
+        float2 fe = float2((f - rand) / (1 - 2 * rand) * floor(4 + 4 * z.w + k), y * (105 - 15 * k)), j = floor(fe), g = frac(fe);
+        float an = step(.60 + .15 * z.z, zufall(j + i * 3.7 + k * 19)) * step(.2, g.x) * step(g.x, .8) * step(.25, g.y) * step(g.y, .75);
+        float3 lf = zufall(j + 4.4) < .7 ? rgb(0xffc98a) : neon(zufall(j + 8));
+        b += lf * an * lerp(.30, .62, t) * (.5 + .5 * zufall(j + 2));
+        // Leuchtreklame, senkrecht oder als Kante
+        float3 nf = neon(frac(z.y * 7 + z.w * 3));
+        float flack = .85 + .15 * sin(zeit * 2 + z.x * 60);
+        if (z.w > .52) {
+            float2 s = float2((f - .5 - (z.z - .5) * .4) / raster, y - hoch + .12 + .06 * z.x);
+            float2 q = abs(s) - float2(.009 + .004 * t, .06);
+            float d = length(max(q, 0)) + min(max(q.x, q.y), 0);
+            float2 zg = s * 170; zg.y = floor(zg.y / 3) ;
+            b += nf * flack * (exp(-max(d, 0) * 60) * .30 + smoothstep(.0012, 0, abs(d)) * .95);
+            if (d < -.002) b += nf * flack * .8 * step(.42, zufall(floor(float2(s.x * 420, s.y * 210)) + i));
+        } else if (z.z > .5) b += nf * flack * (smoothstep(px * 2, 0, abs(f - rand - .03) - .012) * .75 + .22 * exp(-abs(f - rand) * 16));
+        c = lerp(b, lerp(rgb(0x7a2a78), c, .4), .30 * (1 - t) + .16 * smoothstep(-.1, -.5, y));
+    }
+    c += rgb(0xff4f9a) * .10 * smoothstep(-.2, -.5, p.y) * wolken(float2(p.x * 3 - zeit * .05, p.y * 5), 3);
+    return c;
+}
+Teil teil(uint id, float4 z) {
+    Teil t = (Teil)0;
+    if (id < 180) {
+        // Gleiter: vorn weiß, hinten rot, auf festen Höhen
+        uint n = id / 3, teilig = id % 3; z = zufall4(n + 60);
+        float r = z.x > .5 ? 1 : -1, nah = z.w * z.w;
+        float bahn = floor(z.y * 5) / 5;
+        float x = (frac(z.z + r * zeit * (.012 + .035 * nah)) - .5) * (seiten + .2);
+        t.ort = float2(x - r * teilig * (.004 + .010 * nah), -.12 + .40 * bahn + .012 * sin(z.x * 40) + .003 * sin(zeit + 9 * z.z)) - maus * .05 * nah;
+        t.strecke = float2(.002 + .006 * nah, 0) * (teilig ? 1.6 : 1);
+        t.groesse = .0016 + .0035 * nah;
+        t.farbe = (teilig == 0 ? rgb(0xe8f6ff) : teilig == 1 ? rgb(0xff5a4a) * .8 : rgb(0xff2e60) * .35) * (.5 + nah);
+        return t;
+    }
+    float nah = z.w * z.w, v = .9 + 1.1 * nah;
+    t.ort = float2((z.x - .5) * (seiten + .3), .65 - 1.3 * frac(z.y + zeit * v));
+    t.ort.x += t.ort.y * .06;
+    t.strecke = float2(.06, 1) * (.008 + .022 * nah);
+    t.groesse = .0006 + .0006 * nah;
+    t.farbe = lerp(rgb(0x9fc4ff), rgb(0xff9ad8), z.z) * (.12 + .22 * nah);
+    return t;
+}

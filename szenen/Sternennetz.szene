@@ -1,0 +1,35 @@
+// Punkte, die sich zu einem Netz verbinden; die Maus zieht Linien an
+float2 punkt(float2 i) { float2 z = zufall2(i); return i + .5 + .42 * sin(zeit * (.25 + .35 * z) + TAU * z.yx); }
+float linie(float2 p, float2 a, float2 b, float w) {
+    float2 v = p - a, u = b - a;
+    return smoothstep(w, 0, length(v - u * saturate(dot(v, u) / dot(u, u))));
+}
+float netz(float2 p, float raster, float2 m, out float knoten) {
+    float2 q = p * raster, i = floor(q);
+    float w = 1.5 * raster / groesse.y, r = 0; knoten = 0;
+    float2 n[9]; int k = 0;
+    for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) n[k++] = punkt(i + float2(x, y));
+    for (k = 0; k < 9; k++) {
+        float l = length(n[4] - n[k]);
+        if (k != 4) r += linie(q, n[4], n[k], w) * smoothstep(1.45, .55, l);
+        float d = length(q - n[k]);
+        float g = .5 + .5 * sin(zeit * .8 + dot(floor(n[k]), float2(3.1, 7.7)));
+        knoten += .0022 * (.5 + g) / (d * d + .0012);
+        float lm = length(n[k] - m * raster);
+        r += linie(q, n[k], m * raster, w) * smoothstep(1.9, .6, lm);
+    }
+    r += (linie(q, n[1], n[3], w) * smoothstep(1.45, .55, length(n[1] - n[3])) + linie(q, n[1], n[5], w) * smoothstep(1.45, .55, length(n[1] - n[5]))
+        + linie(q, n[7], n[3], w) * smoothstep(1.45, .55, length(n[7] - n[3])) + linie(q, n[7], n[5], w) * smoothstep(1.45, .55, length(n[7] - n[5])));
+    return r;
+}
+float3 hintergrund(float2 uv, float2 p) {
+    float3 c = lerp(rgb(0x11121d), rgb(0x1f2335), uv.y);
+    c += rgb(0x3d59a1) * .30 * pow(wolken(p * 1.6 + zeit * .015, 4), 2);
+    c += rgb(0x7aa2f7) * .13 * exp(-9 * length(p - maus));
+    float k;
+    float r = netz(p + maus * .02 + 9, 4.2, maus + maus * .02 + 9, k) * .22;
+    c += rgb(0x565f89) * r * 1.2 + rgb(0x7aa2f7) * k * .10;
+    r = netz(p + maus * .05 + 30, 6.5, maus + maus * .05 + 30, k);
+    c += rgb(0x7dcfff) * r * .42 + rgb(0xbb9af7) * k * .55;
+    return c;
+}

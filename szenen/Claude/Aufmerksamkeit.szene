@@ -1,0 +1,41 @@
+// Attention: ein Satz über drei Monitore, Lichtbögen verbinden die Wörter und steigen bis nach oben
+// partikel: 110000
+// text: why does light bend? because it always takes the kindest path
+static const int WORTE = 11;
+static const float WORT[WORTE] = { 1.5,6.0,11.5,17.5,24.5,30.0,35.0,41.5,46.5,52.5,59.0 };
+static const float ZEILE = -.262, BR = .0258;
+float2 ort(float s) { return float2((s - 30.5) * BR, ZEILE + .008 * sin(s * .22 + zeit * .35)); }
+int dran() { return int(floor(zeit * .22)) % WORTE; }
+float an(int k) { float s = frac(zeit * .22); return k == dran() ? smoothstep(0, .12, s) * smoothstep(1, .88, s) : 0; }
+float gewicht(int a, int b) { return pow(zufall(float2(min(a, b) * 3 + 1, max(a, b) * 5 + 2)), 1.5); }
+float3 kopffarbe(uint k) { k %= 5; return k == 0 ? TON : k == 1 ? rgb(0xffc48a) : k == 2 ? CREME : k == 3 ? rgb(0xe8a0a0) : rgb(0x8fb8c0); }
+float3 hintergrund(float2 uv, float2 p) {
+    float px = 1 / groesse.y; float3 c = lerp(rgb(0x2a1a1c), rgb(0x0c0a10), smoothstep(-.35, .45, p.y)); c += TON * .16 * exp(-abs(p.y - ZEILE) * 7) * exp(-p.x * p.x * 1.2);
+    c += rgb(0x6a3a4a) * .30 * pow(wolken(p * 2.2 + float2(zeit * .01, 3), 5), 3) + sterne(p + maus * .006, 36, .35) * smoothstep(-.1, .3, p.y);
+    [unroll] for (int m = 0; m < 2; m++) {
+        // Satz und sein Spiegelbild
+        float y = m ? 2 * (ZEILE - .034) - p.y : p.y; if (m && p.y > ZEILE - .034) break;
+        float s = p.x / BR + 30.5 + (m ? .4 * (rauschen(float2(p.x * 20, p.y * 90 + zeit * .5)) - .5) : 0); float2 o = ort(floor(s) + .5); float v = .5 - (y - o.y) / (BR * 2);
+        if (s < 0 || s >= 61 || v < 0 || v > 1) continue; uint b = buchstabe(0, int(floor(s))) & 255; int w = 0; float na = 99;
+        [loop] for (int k = 0; k < WORTE; k++) if (abs(WORT[k] - s) < na) { na = abs(WORT[k] - s); w = k; }
+        float h = an(w), g = saturate(gewicht(w, dran()) * 1.2) * an(dran()); float3 f = lerp(CREME * .62, lerp(rgb(0xffb088), rgb(0xfff0dc), h), max(h, g * .7));
+        float d = schriftabstand(float2(frac(s), v), b); f *= saturate(d * BR * 2 / px + .5); f += TON * (h * .8 + g * .22) * exp(-pow((s - WORT[w]) / 2.6, 2) - pow((v - .5) * 3.4, 2)) * .6;
+        c += f * (m ? .22 * smoothstep(.16, 0, ZEILE - .034 - p.y) : 1);
+    }
+    c += CREME * .05 * smoothstep(px * 2, 0, abs(p.y - ZEILE + .034));
+    return c;
+}
+Teil teil(uint id, float4 z) {
+    Teil t = (Teil)0; float4 y = zufall4(id + 140000);
+    if (id < 1500) { float s = frac(z.y + zeit * .012 * (1 + z.z)); t.ort = float2((z.x - .5) * 1.7, ZEILE + .75 * s); t.groesse = .0010 + .0014 * z.w; t.farbe = kopffarbe(id) * .35 * sin(PI * s); return t; }
+    // Zwei Drittel aller Bögen ruhen, ein Drittel gehört dem gerade gelesenen Wort
+    bool akt = id % 3 == 0; int a = akt ? dran() : int(z.x * WORTE), b = int(z.y * WORTE); if (a == b) return t;
+    float g = gewicht(a, b); if (!akt && g < .22) return t;
+    float2 A = ort(WORT[a]), B = ort(WORT[b]); float s = frac(z.z + zeit * (.05 + .03 * y.x)), wk = PI * s, R = (B.x - A.x) * .5, weit = abs(R);
+    float faden = (y.x + y.y - 1), spreiz = .010 + .044 * g; uint kopf = (a * 3 + b * 7) % 5;
+    float hoch = weit * (1.42 - .48 * weit) * (1 + .10 * (kopf - 2.0) * .5) + faden * spreiz;
+    t.ort = float2((A.x + B.x) * .5 - cos(wk) * (R + faden * spreiz * .3 * sign(R)), lerp(A.y, B.y, s) + .034 + sin(wk) * hoch); t.ort += maus * .02 * sin(wk) * weit;
+    float2 ri = normalize(float2(sin(wk) * R, cos(wk) * hoch)); t.strecke = ri * .0035;
+    t.groesse = .0012 + .0016 * y.z; float puls = exp(-frac(s - zeit * .16 + kopf * .2) * 5);
+    t.farbe = kopffarbe(kopf) * (akt ? an(a) * (.15 + 1.1 * g) * (.35 + .8 * puls) : (.05 + .22 * g) * (.4 + .9 * puls)) * (1 - .6 * abs(faden)) * smoothstep(0, .04, s) * smoothstep(1, .96, s); return t;
+}

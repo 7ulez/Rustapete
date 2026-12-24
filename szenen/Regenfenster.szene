@@ -1,0 +1,69 @@
+// Regentropfen auf der Scheibe, dahinter verschwommene Stadtlichter
+// partikel: 900
+float3 stadt(float2 p, float scharf) {
+    float3 c = lerp(rgb(0x0c1428), rgb(0x2a3354), smoothstep(.5, -.4, p.y));
+    c += rgb(0x6b4a78) * .6 * exp(-9 * abs(p.y + .12));
+    [loop] for (int k = 0; k < 3; k++) {
+        float raster = 4.5 + 2.6 * k;
+        float2 q = p * raster + float2(k * 3.3 + maus.x * (.15 + .1 * k), k * 1.7), i = floor(q);
+        for (int a = -1; a <= 1; a++) for (int b = -1; b <= 1; b++) {
+            float2 j = i + float2(a, b), r = zufall2(j + k * 31);
+            float y = (j.y + r.y - k * 1.7) / raster;
+            float da = step(.42, zufall(j + 5.5 + k)) * smoothstep(.22, -.02, y) * smoothstep(-.52, -.3, y);
+            float g = lerp(.36, .22, zufall(j + 2.2)) * lerp(1, .5, scharf);
+            float d = length(q - j - r);
+            float f = zufall(j + 9.1 + k);
+            float3 h = f < .4 ? rgb(0xffa34a) : f < .62 ? rgb(0xff4d5e) : f < .84 ? rgb(0x59c8ff) : rgb(0xffe3b8);
+            c += h * da * smoothstep(g, g * .82, d) * (.6 + .4 * smoothstep(g * .4, g, d)) * .42 * (.85 + .15 * sin(zeit * r.x * 1.5 + f * 40));
+        }
+    }
+    return c;
+}
+// xy = Neigung der Oberfläche, z = Bedeckung
+float3 tropfen(float2 p, float raster, float tempo) {
+    float2 q = p * float2(raster, raster * .32);
+    q.y += zeit * tempo * .32;
+    float spalte = floor(q.x);
+    q.y += zufall(float2(spalte, raster)) * 9;
+    float2 i = floor(q), f = frac(q) - .5;
+    float3 z = float3(zufall2(i + raster), zufall(i + 3.3));
+    if (z.z < .45) return 0;
+    float s = frac(zeit * tempo * .22 + z.z * 7);
+    float y = -.42 + .84 * (smoothstep(0, .85, s) * (1 - smoothstep(.85, 1, s)));
+    float x = (z.x - .5) * .6 + .06 * sin(p.y * 45 + z.y * 9) * (1 - abs(z.x - .5));
+    float2 v = (f - float2(x, -y)) * float2(1, 3.1);
+    float d = length(v * float2(1, v.y > 0 ? .75 : 1));
+    float rad = .13 + .09 * z.y;
+    float m = smoothstep(rad, rad * .75, d);
+    float spur = smoothstep(.06, .02, abs(f.x - x)) * smoothstep(-y, -y + .04, f.y) * smoothstep(.5, -.1, f.y);
+    float2 w = float2(f.x - x, frac(f.y * 9) - .5);
+    float rest = smoothstep(.055, .03, length(w * float2(1, .34))) * spur;
+    return float3(v / rad * m + w * 6 * rest, saturate(m + rest + spur * .35));
+}
+float3 klein(float2 p) {
+    float2 q = p * 30 + 1.3 * float2(rauschen(p * 13), rauschen(p * 13 + 40)), i = floor(q); float2 z = zufall2(i);
+    float2 v = frac(q) - .5 - (z - .5) * .62;
+    float leben = frac(zeit * .035 + zufall(i + 8));
+    float rad = .30 * pow(zufall(i + 4), 2) * step(.35, zufall(i + 6)) * smoothstep(0, .1, leben) * smoothstep(1, .7, leben);
+    float m = smoothstep(rad, rad * .6, length(v));
+    return float3(v / max(rad, .01) * m, m);
+}
+float3 hintergrund(float2 uv, float2 p) {
+    float3 t = tropfen(p, 6.5, .8) + tropfen(p * 1.3 + 7.7, 9, .7) + klein(p);
+    float2 n = t.xy;
+    float m = saturate(t.z);
+    float3 c = stadt(p * lerp(1, 1.0, m) - n * .30, m);
+    c *= lerp(.80, 1.75, m) * (1 - .25 * saturate(dot(n, n)) * m);
+    c += pow(saturate(dot(normalize(float3(n, .7)), normalize(float3(-.5, .75, .6)))), 18) * m * .55;
+    return c * (1.08 - .55 * dot(p, p));
+}
+Teil teil(uint id, float4 z) {
+    Teil t = (Teil)0;
+    float v = 1.1 + .9 * z.z;
+    t.ort = float2((z.x - .5) * (seiten + .3), .65 - 1.3 * frac(z.y + zeit * v));
+    t.ort.x -= t.ort.y * .09;
+    t.strecke = float2(-.09, 1) * (.014 + .02 * z.w);
+    t.groesse = .0007;
+    t.farbe = rgb(0x9fb4d8) * .28;
+    return t;
+}

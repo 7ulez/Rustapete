@@ -1,0 +1,47 @@
+// Lichtstrahlen, Blasen und leuchtendes Plankton
+// partikel: 2600
+float3 hintergrund(float2 uv, float2 p) {
+    float3 c = lerp(rgb(0x1a7f9c), rgb(0x04182f), smoothstep(-.05, .8, uv.y));
+    c = lerp(c, rgb(0x020a18), smoothstep(.55, 1.05, uv.y));
+    float2 q = p - float2(-.25 + maus.x * .1, .78);
+    float w = atan2(q.x, -q.y);
+    float s = rauschen(float2(w * 11 + zeit * .10, zeit * .06)) * .6 + rauschen(float2(w * 27 - zeit * .14, 4)) * .4;
+    c += rgb(0x7fe9ff) * pow(s, 2.2) * .55 * exp(-1.9 * length(q)) * 1.8;
+    c += rgb(0xb8f6ff) * .35 * exp(-5 * length(q - float2(0, -.1)));
+    [loop] for (int k = 0; k < 3; k++) {
+        float x = p.x + maus.x * (.03 + .05 * k) + k * 4.1;
+        float h = -.46 + .05 * k * -1 + .20 * rauschen(float2(x * (2.2 + k), k + 1)) + .07 * rauschen(float2(x * 9, k + 7)) + .015 * rauschen(float2(x * 40, k));
+        c = lerp(c, lerp(rgb(0x0a3850), rgb(0x010812), k / 2.0), smoothstep(.003, -.003, p.y - h));
+        // Seegras
+        float i = floor(x * 38), g = zufall(float2(i, k + 3));
+        float sw = .010 * sin(zeit * .9 + i * .7 + p.y * 14) * saturate((p.y - h) * 12);
+        float hoch = .05 + .13 * g * g * (k + 1) * .6;
+        float o = (p.y - h) / hoch;
+        c = lerp(c, lerp(rgb(0x0a3f50), rgb(0x021018), k / 2.0), step(.62, zufall(float2(i, k + 11))) * step(0, o) * step(o, 1) * smoothstep(1, .6, abs(frac((x + sw) * 38) - .5) * 4 / (1.05 - saturate(o))));
+    }
+    return c;
+}
+Teil teil(uint id, float4 z) {
+    Teil t = (Teil)0;
+    float4 y = zufall4(id + 31000);
+    if (id < 240) {
+        // Blasen steigen in Ketten auf
+        float2 quelle = zufall2(float2(id % 7, 3));
+        float s = frac(z.y + zeit * (.05 + .05 * y.x));
+        t.ort = float2((quelle.x - .5) * seiten * .9 + (z.x - .5) * .05 + .02 * sin(s * 22 + 9 * z.z) * s, -.45 + 1.05 * s) + maus * float2(.06, 0);
+        t.groesse = (.003 + .011 * z.w * z.w) * (.6 + .6 * s);
+        t.form = 2;
+        t.farbe = rgb(0xbdf3ff) * .55 * smoothstep(0, .08, s);
+        return t;
+    }
+    float2 dr = float2(sin(zeit * .13 + 30 * z.z) + .4 * sin(zeit * .31 + 9 * y.x), cos(zeit * .11 + 25 * z.w) + .4 * sin(zeit * .27 + 7 * y.y)) * .045;
+    t.ort = float2((frac(z.x + zeit * .003 * y.z) - .5) * (seiten + .1), z.y - .5) + dr + maus * .07 * z.w;
+    float2 weg = t.ort - maus; float d = length(weg);
+    float nah = exp(-d * d * 45);
+    t.ort += weg / (d + .001) * .03 * nah;
+    float g = pow(y.w, 12);
+    t.groesse = .0011 + .0022 * y.z + .014 * g;
+    t.farbe = lerp(rgb(0x7ff5ff), rgb(0x6fffb0), y.x) * (g > .25 ? .10 : .42 * (.35 + .65 * sin(zeit * (.4 + y.y) + 50 * z.x) * sin(zeit * .3 + 9 * z.y)) + nah * .9);
+    t.farbe = max(t.farbe, 0);
+    return t;
+}

@@ -1,0 +1,52 @@
+// Blick hinauf in einen endlosen runden Bücherturm, an dessen Ende der Funke leuchtet
+// partikel: 1500
+static const float2 M = float2(.01, .03);
+float3 leder(float n) { return n < .22 ? rgb(0xb4553a) : n < .38 ? rgb(0x7a2f2c) : n < .54 ? rgb(0x2f4a4c) : n < .68 ? rgb(0xc9a878) : n < .80 ? rgb(0x4a3550) : n < .92 ? rgb(0x8a6a34) : CREME * .85; }
+float3 hintergrund(float2 uv, float2 p) {
+    float px = 1 / groesse.y; float2 q = p - M - maus * .03; float r = length(q) + 1e-5, w = atan2(q.y, q.x) / TAU + zeit * .0022;
+    float tief = .34 / r; float z = tief * 2.1 + zeit * .055; float dz = 2.1 * .34 / (r * r) * px, dw = px / r / TAU;
+    float3 c;
+    float stock = floor(z / 3), hz = z - stock * 3;
+    // Je Stockwerk: Galerie mit Geländer, dann zwei Regalreihen; die Fächer wandern spiralig
+    float fach = 14, a = (w + stock * .031) * fach, fn = floor(a), fa = a - fn, da = dw * fach;
+    float pf = abs(fa - .5); 
+    if (hz < .62) {
+        c = lerp(rgb(0x5a3422), rgb(0x2a1812), hz / .62); c *= .85 + .2 * rauschen(float2(a * 40, z * 3));
+        float gel = abs(frac(a * 7) - .5); c = lerp(c, rgb(0xd9a860) * .8, (1 - smoothstep(.10, .10 + da * 7 + .02, gel)) * step(.12, hz) * .8);
+        c = lerp(c, rgb(0xf0c078), smoothstep(dz + .03, 0, abs(hz - .10) - .02) * .9);
+        // Laternen
+        float2 l = float2((fa - .5) * r * TAU / fach, (hz - .34) / 2.1 * r * r / .34); c += rgb(0xffb060) * (1.3 * exp(-length(l) / r * 60) + .35 * exp(-length(l) / r * 14));
+    } else {
+        float reihe = floor((hz - .62) / 1.19), h = frac((hz - .62) / 1.19);
+        float n = fa * 15, bn = floor(n), bf = n - bn; float4 y = float4(zufall(float2(bn + fn * 15, stock * 2 + reihe)), zufall(float2(bn + fn * 15, stock * 2 + reihe + 50)), zufall(float2(bn + fn * 15, stock * 2 + reihe + 90)), 0);
+        float hoch = .58 + .32 * y.y; c = rgb(0x140b0a);
+        float kante = min(bf, 1 - bf); float glatt = da * 15;
+        if (h > .07 && h < hoch && y.z > .05) {
+            c = leder(y.x) * (.45 + .75 * sqrt(saturate(kante * 2.4))); float gold = step(abs(h - .20), .013) + step(abs(h - hoch + .09), .013) + step(abs(h - .5), .05) * step(.25, bf) * step(bf, .75) * step(.5, y.y);
+            c = lerp(c, rgb(0xf0c878), saturate(gold) * .75 * saturate(1.2 - glatt * 2));
+            // Hin und wieder leuchtet eine Antwort auf
+            float an = pow(saturate(sin(zeit * .35 + y.x * 90 + y.y * 40)), 40) * step(.72, y.z); c += rgb(0xffb070) * an * 1.6;
+        }
+        c = lerp(c, leder(zufall(fn + stock)) * .45 , saturate(glatt * 1.3 - .55) * .8);
+        c = lerp(c, rgb(0x6a3e28), smoothstep(.07 + dz, .07 - dz, h)); 
+        c = lerp(c, rgb(0x6a3e28) * (.7 + .5 * smoothstep(.5, .46, pf)), smoothstep(.462 - da, .462 + da, pf));
+        c += rgb(0xff9a50) * .16 * exp(-min(hz - .62, 3.6 - hz) * 2.2);
+    }
+    c *= .55 + .55 * smoothstep(.02, .5, r) ;
+    // Leiter lehnt an einer Seite
+    float le = abs(fa - .28) * step(abs(fn + stock * 3 - 5 * floor((fn + stock * 3) / 5)), .5) + step(.5, abs(fn + stock * 3 - 5 * floor((fn + stock * 3) / 5)));
+    if (hz > .3) { c = lerp(c, rgb(0xd9a868) * .75, smoothstep(.006 + da, .006, abs(le - .055))); if (le < .055) c = lerp(c, rgb(0xd9a868) * .7, smoothstep(.035 + dz, .035, abs(frac(z * 5) - .5) * 1.0)); }
+    float dunst = exp(-.050 * tief * 2.1); c = lerp(rgb(0xffbe86) * .85, c, dunst);
+    c += rgb(0xffa868) * (.55 * exp(-r * 13) + .16 * exp(-r * 3.4)); c += rgb(0xffd0a0) * .20 * pow(rauschen(float2(w * TAU * 6, zeit * .12)), 2) * exp(-r * 2.6);
+    float f = funke(drehen(q, zeit * .06) / .062) * .062; c = lerp(c, rgb(0xfff6e4), smoothstep(px * 2, -px * 2, f)); c += rgb(0xffb070) * .5 * exp(-max(f, 0) * 60);
+    return c;
+}
+Teil teil(uint id, float4 z) {
+    Teil t = (Teil)0; float s = frac(z.x - zeit * (.008 + .010 * z.y)), r = .07 * pow(14, s), w = z.z * TAU + zeit * .02 + s * 2; float2 o = M + maus * .03 + float2(cos(w), sin(w)) * r;
+    float aus = smoothstep(0, .1, s) * smoothstep(1, .85, s);
+    if (id < 80) {
+        // Fliegende Seiten: Blätter mit Textzeilen
+        o = M + float2(cos(w), sin(w)) * r; float dr = z.w * TAU + zeit * (.2 + .3 * z.y); t.ort = o; t.form = 3; t.groesse = r * (.022 + .014 * z.w) * (.6 + .4 * abs(sin(dr * 1.4))); t.strecke = float2(cos(dr), sin(dr)) * 1e-5; t.deckung = .9 * aus; t.farbe = CREME * (.55 + .4 * abs(sin(dr * 1.4))) * aus; return t;
+    }
+    bool b = id % 3 == 0; t.ort = o; t.form = b ? 97 + id % 26 : 0; t.groesse = b ? .004 + .016 * r : .0009 + .0035 * r * z.w; t.farbe = rgb(0xffd8a0) * (b ? .60 : .75) * aus * (.6 + .4 * sin(zeit + 40 * z.w)); return t;
+}

@@ -1,0 +1,27 @@
+// Fallende Zeichen im Hackerman-Grün
+float zeichen(float2 f, float n) {
+    // 5x7-Raster, gespiegelt wirkt es wie Schriftzeichen
+    float2 g = floor(f * float2(6, 8));
+    if (g.x > 4 || g.y > 6) return 0;
+    float2 r = frac(f * float2(6, 8));
+    float an = step(.48, zufall(float2(g.x > 2 && frac(n * 7) > .4 ? 4 - g.x : g.x, g.y) + n * 91));
+    return an * smoothstep(0, .18, r.x) * smoothstep(1, .82, r.x) * smoothstep(0, .18, r.y) * smoothstep(1, .82, r.y);
+}
+float3 ebene(float2 p, float hoch, float s) {
+    float2 q = p * float2(hoch * 1.5, hoch), i = floor(q), f = frac(q);
+    float2 z = zufall2(float2(i.x, s));
+    float v = 5 + 11 * z.x, lang = 12 + 22 * z.y;
+    float kopf = frac((zeit * v / (hoch * 1.7)) + z.y * 5) * hoch * 1.7 - hoch * .85;
+    float d = i.y + kopf;
+    float tausch = floor(zeit * (1 + 5 * zufall(i + s)) + zufall(i) * 9);
+    float a = zeichen(f, zufall(i + tausch * .37 + s));
+    float schweif = d < 0 ? 0 : exp(-d / lang * 3.2);
+    return (rgb(0x50f872) * schweif * .8 + rgb(0xddf7ff) * step(0, d) * step(d, 1)) * a;
+}
+float3 hintergrund(float2 uv, float2 p) {
+    float3 c = lerp(rgb(0x04060b), rgb(0x0b0c16), uv.y) + rgb(0x0d3a20) * .35 * wolken(p * 2 + zeit * .02, 3);
+    c += ebene(p + maus * .015 + 5, 62, 1) * .16;
+    c += ebene(p + maus * .035 + 9, 40, 2) * .42;
+    c += ebene(p + maus * .07, 25, 3) * .95;
+    return c * (1.1 - .7 * dot(p, p));
+}

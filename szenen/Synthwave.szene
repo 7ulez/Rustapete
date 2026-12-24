@@ -1,0 +1,43 @@
+// Neon-Raster, Sonne und Berge
+// partikel: 260
+float berg(float x) { float n = rauschen(float2(x * 5, 2)) * .6 + rauschen(float2(x * 13, 5)) * .28 + rauschen(float2(x * 31, 8)) * .12; return n * (.03 + .20 * smoothstep(.08, .85, abs(x))); }
+float3 hintergrund(float2 uv, float2 p) {
+    float h = -.08 + maus.y * .02;
+    float2 q = p - float2(0, h);
+    float px = 1.5 / groesse.y;
+    if (q.y > 0) {
+        float3 c = lerp(rgb(0xff5e9c), rgb(0x2b1055), smoothstep(-.02, .30, q.y));
+        c = lerp(c, rgb(0x0b0524), smoothstep(.18, .62, q.y));
+        c += sterne(p + maus * .01, 26, .5) * smoothstep(.1, .35, q.y);
+        float2 s = q - float2(-maus.x * .02, .17);
+        float d = length(s);
+        c += rgb(0xff4f8b) * .40 * exp(-6.5 * max(d - .19, 0));
+        float t = saturate((s.y + .2) / .4);
+        float streif = s.y < .06 ? smoothstep(0, .06, frac((s.y - zeit * .008) * 26) - lerp(.62, .12, saturate((s.y + .2) / .26))) : 1;
+        c = lerp(c, lerp(rgb(0xff2e88), rgb(0xffd85e), t), smoothstep(px, 0, d - .19) * streif);
+        float b = berg(p.x - maus.x * .06);
+        c = lerp(c, lerp(rgb(0x3b1467), rgb(0x12062e), saturate(1 - q.y / .16)), smoothstep(px, -px, q.y - b));
+        c += rgb(0x6ff3ff) * .65 * smoothstep(px * 1.6, 0, abs(q.y - b)) * step(.004, b);
+        return c;
+    }
+    float z = .16 / (-q.y + .004);
+    float2 g = float2((q.x - maus.x * .12) * z * 5.5 + maus.x * .5, z * 2.6 + zeit * .55);
+    float2 w = fwidth(g), a = abs(frac(g - .5) - .5);
+    a = abs(frac(g) - .5); a = .5 - a;
+    float2 l = smoothstep(w * 1.6 + .012, w * .3, a) / (1 + w * 7);
+    float2 schein = .035 / (a + .06);
+    float fern = exp(-z * .22);
+    float3 c = lerp(rgb(0x2a0a4a), rgb(0x0a0320), saturate(-q.y * 3.2));
+    c += rgb(0xff3ea5) * (max(l.x, l.y) * 1.1 + (schein.x + schein.y) * .22) * fern;
+    c += rgb(0xff5e9c) * .55 * exp(q.y * 34);
+    c += rgb(0xffa45e) * .22 * exp(-abs(q.x) * 7) * exp(q.y * 5);
+    return c;
+}
+Teil teil(uint id, float4 z) {
+    Teil t = (Teil)0;
+    float s = frac(z.y + zeit * (.015 + .03 * z.z));
+    t.ort = float2((z.x - .5) * seiten + .03 * sin(zeit * .4 + 30 * z.w) + maus.x * .06 * z.w, -.5 + .7 * s);
+    t.groesse = .0014 + .0045 * pow(z.w, 4);
+    t.farbe = lerp(rgb(0xff6ac1), rgb(0x6ff3ff), step(.5, z.z)) * sin(PI * s) * .9;
+    return t;
+}

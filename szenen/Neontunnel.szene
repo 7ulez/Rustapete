@@ -1,0 +1,45 @@
+// Flug durch einen sechseckigen Neontunnel
+// partikel: 1800
+float2 kurve(float z) { return float2(sin(z * .21) + .5 * sin(z * .13 + 2), cos(z * .17) + .5 * sin(z * .11)) * .55; }
+float fahrt() { return zeit * 1.6; }
+float3 farbe(float z) { return lerp(rgb(0x18d8ff), rgb(0xff2f9e), .5 + .5 * sin(z * .16)) + .12; }
+float3 hintergrund(float2 uv, float2 p) {
+    float3 c = 0; float z0 = fahrt();
+    float2 k0 = kurve(z0), ziel = maus * .25;
+    // Ringe von hinten nach vorn
+    [loop] for (int n = 26; n >= 0; n--) {
+        float z = (floor(z0) + n + 1), d = z - z0;
+        if (d < .12) continue;
+        float2 q = (p - ziel) * d * 1.5 - (kurve(z) - k0) * min(d * .16, 1);
+        q = drehen(q, zeit * .05 + .15 * sin(z0 * .1));
+        float2 a = abs(q);
+        float r = max(a.x * .8660254 + a.y * .5, a.y);
+        float w = 1.5 * d / groesse.y, linie = abs(r - 1);
+        float nebel = exp(-d * .12) * smoothstep(.12, .6, d);
+        bool stark = fmod(z, 4) < .5;
+        float3 f = stark ? farbe(z) : farbe(z) * .40;
+        // Wandplatten zwischen den Ringen dunkeln ab
+        c *= 1 - .15 * smoothstep(1 - w, 1 + w, r) * nebel;
+        c += f * nebel * (smoothstep(.014 + w * 1.4, .008, linie) * 1.9 + (stark ? .040 / (linie + .05) : .012 / (linie + .05)));
+        // Längskanten
+        if (r > .99 && r < d / max(d - 1, .1) + .03) {
+            float win = atan2(q.x, q.y), e = abs(frac(win / TAU * 6) - .5);
+            c += farbe(z + 20) * .75 * nebel * smoothstep(.012 + w, 0, e);
+        }
+    }
+    c += farbe(z0 + 26) * .30 * exp(-9 * length(p - ziel - (kurve(z0 + 26) - k0) * .026));
+    return 1 - exp(-c * 1.25) + rgb(0x05030f);
+}
+Teil teil(uint id, float4 z) {
+    Teil t = (Teil)0;
+    float z0 = fahrt(), d = frac(z.x - z0 / 24) * 24 + .15;
+    float w = z.y * TAU, r = .25 + .65 * sqrt(z.z);
+    float2 q = float2(cos(w), sin(w)) * r + (kurve(z0 + d) - kurve(z0)) * min(d * .16, 1);
+    float2 a = q / (d * 1.5), b = q / ((d + .22) * 1.5);
+    t.ort = (a + b) * .5 + maus * .25;
+    t.strecke = (a - b) * .5;
+    if (length(t.strecke) > .25) return (Teil)0;
+    t.groesse = clamp(.0022 / d, .0006, .004);
+    t.farbe = lerp(1, farbe(z0 + d), .6) * exp(-d * .15) * smoothstep(.15, .8, d) * .8;
+    return t;
+}

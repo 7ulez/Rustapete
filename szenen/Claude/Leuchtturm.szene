@@ -1,0 +1,97 @@
+// Ein Leuchtturm, in dessen Kuppel der Funke kreist; sein Licht wandert über alle Monitore
+// partikel: 1800
+static const float2 LAMPE = float2(.02, .262);
+static const float MEER = -.215;
+float3 himmel(float2 p) {
+    float h = p.y - MEER;
+    float3 c = lerp(rgb(0xc9694c), rgb(0x57304f), smoothstep(0, .26, h)); c = lerp(c, rgb(0x171a33), smoothstep(.16, .62, h));
+    c += rgb(0xffa36b) * .30 * exp(-h * 13);
+    float w = wolken(float2(p.x * 2.2 + zeit * .008, p.y * 7), 5);
+    c = lerp(c, lerp(rgb(0xe58a63), rgb(0x3a2a4a), smoothstep(.05, .45, h)), smoothstep(.48, .78, w) * .55);
+    return c + sterne(p, 38, .45) * smoothstep(.22, .5, h);
+}
+float2 licht(out float vorn) { float w = zeit * .32; vorn = sin(w); return float2(cos(w), sin(w)); }
+float3 strahl(float2 p) {
+    float vorn; float2 l = licht(vorn); float3 c = 0;
+    [unroll] for (int s = -1; s <= 1; s += 2) {
+        float lx = l.x * s, tief = l.y * s; float2 q = p - LAMPE; float a = q.x * sign(lx);
+        float breit = .010 + max(a, 0) * (.10 + .30 * (1 - abs(lx))) , ab = abs(q.y + a * .16 * max(tief, 0) * 1.0 + a * .02);
+        float i = exp(-pow(ab / breit, 2)) * smoothstep(0, .02, a) * abs(lx) * exp(-a * 1.15);
+        c += rgb(0xffd9a6) * i * (.42 + .3 * tief) * (.75 + .5 * wolken(float2(q.x * 4 - zeit * .05, q.y * 9), 3));
+    }
+    return c;
+}
+float turm(float2 q, out float2 t) { t = float2(q.x, (q.y - MEER) / (LAMPE.y - MEER)); return abs(q.x) - lerp(.050, .026, saturate(t.y)); }
+float3 boot(float2 p, float2 o, float g, float3 c, float px) {
+    float2 q = drehen(p - o - float2(0, .004 * sin(zeit * .9 + o.x * 9)), .07 * sin(zeit * .8 + o.x * 20)) / g; px /= g;
+    float rumpf = max(max(-q.y, q.y - .28), abs(q.x) - .55 - q.y * .9);
+    float segel = max(max(.32 - q.y, q.y - 1.35), max(q.x - .03, -.03 - .52 * (1.35 - q.y) - q.x * 1.0));
+    float s2 = max(max(.32 - q.y, q.y - 1.15), max(.07 - q.x, q.x - .07 - .42 * (1.15 - q.y)));
+    c = lerp(c, rgb(0x3a2430), smoothstep(px, -px, rumpf));
+    c = lerp(c, CREME * lerp(.62, .95, saturate(q.y)), smoothstep(px, -px, segel));
+    return lerp(c, TON * lerp(.7, 1.05, saturate(q.y)), smoothstep(px, -px, s2));
+}
+float3 hintergrund(float2 uv, float2 p) {
+    float px = 1 / groesse.y, vorn; licht(vorn); p.x -= maus.x * .004;
+    float3 c;
+    if (p.y > MEER) {
+        c = himmel(p + maus * .008);
+        float insel = MEER + (.022 + .055 * rauschen(float2(p.x * 3 + 4, 1))) * smoothstep(.36, .68, abs(p.x));
+        c = lerp(c, rgb(0x6a3a4e), smoothstep(px, -px, p.y - insel));
+    } else {
+        float t = MEER - p.y, z = .10 / (t + .012); float2 w = float2(p.x * z * 6, z * 9);
+        float wl = rauschen(w * float2(.6, 1.4) + float2(zeit * .2, zeit * .7)) + .5 * rauschen(w * float2(1.5, 3) - float2(zeit * .3, -zeit * .9)) - .75;
+        c = himmel(float2(p.x + wl * .03, MEER + t * 1.15 + .02 + wl * .06)) * lerp(.80, .34, smoothstep(0, .28, t));
+        c += strahl(float2(p.x, MEER + (MEER - p.y) * 1.5 + wl * .08)) * .5;
+        c += rgb(0xffc98f) * pow(saturate(wl * 1.4 + .35), 5) * exp(-pow((p.x - LAMPE.x) / (.05 + t * .55), 2)) * 1.0;
+        c += rgb(0xf6b48c) * .22 * smoothstep(.45, .62, wl) * (1 - smoothstep(0, .3, t));
+    }
+    c += strahl(p);
+    float2 q = p - float2(LAMPE.x, 0), t;
+    // Felsen
+    float fels = MEER - .035 + .105 * exp(-pow(q.x / .15, 2)) + .030 * (wolken(float2(q.x * 14, 3), 4) - .5) - .22 * smoothstep(.10, .34, abs(q.x));
+    float unten = MEER - .062 - .012 * rauschen(float2(q.x * 20 + zeit * .3, zeit * .4));
+    if (p.y < fels && p.y > unten) c = lerp(rgb(0x2a1c2c), rgb(0x7a4650), wolken(p * float2(20, 34), 4) * smoothstep(.12, -.02, fels - p.y));
+    c += rgb(0xffe8d8) * .5 * smoothstep(.007, 0, abs(p.y - unten)) * smoothstep(.30, .16, abs(q.x)) * rauschen(float2(q.x * 60, zeit));
+    // Haus des Wärters
+    float2 h = q - float2(-.092, MEER + .045); float haus = max(abs(h.x) - .034, max(-h.y - .02, h.y - .024)), dach = max(.024 - h.y, h.y - .050 + abs(h.x) * .62);
+    c = lerp(c, CREME * .62, smoothstep(px, -px, haus)); c = lerp(c, TON * .7, smoothstep(px, -px, dach));
+    c = lerp(c, rgb(0xffd28a), smoothstep(px, -px, max(abs(abs(h.x) - .015) - .006, abs(h.y - .002) - .008)));
+    // Turm mit Spiralband
+    float d = turm(q, t);
+    if (t.y > 0 && t.y < .93) {
+        float r = lerp(.050, .026, t.y), nx = clamp(q.x / r, -1, 1), band = frac(t.y * 3.4 + asin(nx) / TAU * 1.0);
+        float3 f = lerp(CREME, TON, smoothstep(.49, .51, band) * smoothstep(1, .98, band)) * (.30 + .62 * sqrt(1 - nx * nx * .9)) * (.9 + .25 * -nx);
+        float fen = max(abs(q.x) - .006, abs(frac(t.y * 4) - .5) * (LAMPE.y - MEER) / 4 - .010);
+        f = lerp(f, rgb(0xffd08a), smoothstep(px, -px, fen));
+        c = lerp(c, f, smoothstep(px, -px, d));
+    }
+    float2 k = p - LAMPE;
+    c = lerp(c, rgb(0x2a1c26), smoothstep(px, -px, kasten(k, float2(0, -.036), float2(.042, .005))));
+    c = lerp(c, rgb(0x2a1c26), smoothstep(px, -px, max(kasten(k, float2(0, -.022), float2(.040, .010)), .0008 - abs(frac(k.x * 130) - .5) / 130 + .0022)));
+    c += rgb(0xffc890) * (.75 * exp(-length(k) * 26) + (.22 + .45 * pow(abs(vorn), 14)) * exp(-length(k) * 7));
+    float f = funke(drehen(k, zeit * .32) / .036) * .036;
+    c = lerp(c, rgb(0xfff2d8), smoothstep(px, -px, f));
+    c = lerp(c, rgb(0x2a1c26), smoothstep(px, -px, max(abs(abs(k.x) - .031) - .0015, abs(k.y) - .036)));
+    float kuppel = max(.034 - k.y, length((k - float2(0, .034)) * float2(1, 1.15)) - .040);
+    c = lerp(c, TON * (.45 + .5 * saturate(.5 - k.x * 14)), smoothstep(px, -px, kuppel));
+    c = lerp(c, TON * .6, smoothstep(px, -px, max(abs(k.x) - .0015, abs(k.y - .085) - .018)));
+    c = boot(p, float2(-.665 + .02 * sin(zeit * .05), -.300), .085, c, px);
+    c = boot(p, float2(.30, -.262), .034, c, px);
+    c = boot(p, float2(.68 + .02 * sin(zeit * .04), -.345), .115, c, px);
+    return c;
+}
+Teil teil(uint id, float4 z) {
+    Teil t = (Teil)0;
+    if (id < 40) {
+        // Möwen: je zwei Schwingen
+        float4 y = zufall4(id / 2 + 900); float s = id % 2 ? 1 : -1, w = zeit * (.12 + .1 * y.x) + y.y * TAU, fl = sin(zeit * (3 + 2 * y.z) + 9 * y.w);
+        float2 o = float2(.02 + cos(w) * (.12 + .6 * y.z), .10 + .16 * y.w + .04 * sin(w * 2)); float g = .006 + .007 * y.x;
+        t.ort = o + float2(s * g * .8, fl * g * .35); t.strecke = float2(s, fl * .8) * g; t.groesse = g * .28; t.form = 1; t.deckung = .9; t.farbe = CREME * .8; return t;
+    }
+    float s = frac(z.y + zeit * .01 * (1 + z.z));
+    t.ort = float2((z.x - .5) * 1.7 + .02 * sin(zeit * .3 + 30 * z.w), MEER - .02 + .7 * s);
+    t.groesse = .0009 + .0016 * z.w * z.w;
+    t.farbe = rgb(0xffd9a6) * (.10 + 2.2 * dot(strahl(t.ort), .33)) * sin(PI * s);
+    return t;
+}

@@ -1,0 +1,78 @@
+// Der Stapel läuft über: ein Vulkan spuckt Fehlermeldungen
+// partikel: 9000
+// text: error[E0382]: borrow of moved value: `patience`
+// text: Segmentation fault (core dumped)
+// text: Exception in thread "main" java.lang.StackOverflowError
+// text: TypeError: undefined is not a function
+// text: thread 'main' panicked at 'index out of bounds: the len is 3'
+// text: NullPointerException: null   // of course it is
+// text: fatal: refusing to merge unrelated histories
+// text: SyntaxError: Unexpected token '}' at line 1337
+// text: npm ERR! code ELIFECYCLE   npm ERR! errno 1
+// text: KeyError: 'coffee'   RecursionError: maximum depth exceeded
+// text: ld: symbol(s) not found for architecture arm64
+// text: 500 Internal Server Error   502 Bad Gateway   418 teapot
+// text: warning: 2847 warnings emitted   error: aborting
+static const float KR = .066, KY = .035;
+float hang(float x) { float a = max(abs(x) - KR, 0); return -.45 + (KY + .45) * exp(-a * 2.75) - .012 * a; }
+float stoss() { return .6 + .4 * pow(.5 + .5 * sin(zeit * .55), 2) + .15 * sin(zeit * 2.7) * sin(zeit * 1.1); }
+float blitz(float n) { float t = zeit * .45 + n * 3.7, i = floor(t), f = frac(t); return step(.55, zufall(float2(i, n))) * exp(-f * 16) * (.6 + .4 * step(.5, frac(f * 25))); }
+float3 hintergrund(float2 uv, float2 p) {
+    float px = 1 / groesse.y, st = stoss(); float2 q = p - float2(maus.x * .01, maus.y * .008); float r = length(q - float2(0, KY));
+    float3 c = lerp(rgb(0x3a0f1c), rgb(0x07060e), smoothstep(-.35, .35, p.y)); c += sterne(p, 40, .4) * smoothstep(-.1, .3, p.y) * .7;
+    c += rgb(0xff4a14) * st * (.55 * exp(-r * 5.5) + .12 * exp(-r * 1.8));
+    // Aschewolke, von unten angeleuchtet
+    float auf = q.y - KY, br = .05 + .42 * pow(max(auf, 0), .85); float2 s = float2(q.x / br, auf * 3 - zeit * .07);
+    float2 v = float2(q.x * 5, auf * 5 - zeit * .16); float2 vs = v + 1.6 * float2(wolken(v + 7, 3) - .5, wolken(v + 19, 3) - .5);
+    float n1 = wolken(vs, 6), n2 = wolken(vs + float2(.12, -.22), 6);
+    float dicht = smoothstep(1.35, .75, abs(s.x) + (n1 - .5) * 1.5) * smoothstep(-.01, .05, auf), seit = saturate((n1 - n2) * 3.2 + .45);
+    float3 asche = lerp(rgb(0x1a1218), rgb(0x94747a), seit) + rgb(0xff5a1a) * st * (1.35 * exp(-auf * 6.2) + .16) * pow(seit, 1.5) * (1.2 - .5 * abs(s.x));
+    [loop] for (int b = 0; b < 3; b++) {
+        float hell = blitz(b); if (hell < .01) continue; float i = floor(zeit * .45 + b * 3.7), x0 = (zufall(float2(i, b + 9)) - .5) * .5, l = q.x - x0 - (auf - .25) * (zufall(float2(i, 4)) - .5) * 1.5 - .05 * (wolken(float2(auf * 14, i), 4) - .5) * 2;
+        float da = smoothstep(.08, .13, auf) * smoothstep(.45, .38, auf); asche += rgb(0xb8a0ff) * hell * (.5 * exp(-abs(l) * 9) * seit + da * (1.6 * smoothstep(.0028, .0006, abs(l)) + .35 * exp(-abs(l) * 70)));
+    }
+    c = lerp(c, asche, dicht * .97);
+    // Ferne Berge
+    float f1 = -.20 + .10 * wolken(float2(q.x * 3 + 3, 1), 5) + .10 * abs(q.x) - q.y; c = lerp(c, rgb(0x2a1018) + rgb(0xff4a14) * .07 * st, smoothstep(0, px * 2, f1 - .02));
+    // Vulkan
+    float rauh = (wolken(float2(q.x * 22, 3), 4) - .5) * .016, h = hang(q.x) + rauh * smoothstep(0, .06, abs(q.x) - KR * .6) - .014 * smoothstep(KR, 0, abs(q.x)), e = h - q.y;
+    if (e > -px) {
+        float w = KR + log((KY + .45) / max(q.y + .45, .02)) / 2.75, x = q.x / w, tiefe = KY - q.y;
+        float2 fv = float2(x * 9, tiefe * 3); float g = wolken(fv * float2(1, 1.6), 6), g2 = wolken((fv + float2(.10, -.03)) * float2(1, 1.6), 6), li = saturate(.5 + (g - g2) * 5);
+        float3 f = lerp(rgb(0x0c080c), rgb(0x3c2a2e), li) * (.7 + .3 * g); f += rgb(0xff5a1c) * st * .30 * li * exp(-tiefe * 5);
+        // Lavaströme aus Fehlermeldungen
+        float heiss = 0, saum = 0;
+        [loop] for (int k = 0; k < 7; k++) {
+            float ort = (k - 3) * .235 + .05 * sin(k * 7.0), sch = .10 * sin(tiefe * 9 + k * 2.4) + .07 * sin(tiefe * 23 + k * 5.0), d = abs(x - ort * smoothstep(-.02, .16, tiefe) - sch * smoothstep(0, .2, tiefe)) * w;
+            float br2 = (.011 + .010 * zufall(k + .5)) * (1 + 1.6 * tiefe) * (.8 + .3 * sin(tiefe * 30 - zeit * .9 + k)); heiss = max(heiss, smoothstep(br2, br2 * .55, d)); saum += exp(-max(d - br2, 0) * 34);
+        }
+        heiss = max(heiss, smoothstep(.014, .002, e) * smoothstep(KR * 1.05, KR * .7, abs(q.x)));
+        f += rgb(0xff3c0a) * saum * .30 * st;
+        float eh = .0165; float2 z = float2(q.x / eh * 2 + 32, (-q.y + .5) / eh - zeit * .75); float3 t = code(z, px / eh); float buch = saturate(max(t.r, max(t.g, t.b)) * 1.4);
+        float fl = wolken(float2(x * 14, tiefe * 9 - zeit * .30), 4); float3 lava = lerp(rgb(0xc01a04), rgb(0xffa21c), smoothstep(.25, .7, fl)) + rgb(0xffe890) * smoothstep(.62, .85, fl);
+        lava = lerp(lava * .85, rgb(0xfff6c8) * 1.1, buch * .85);
+        f = lerp(f, lava * (.75 + .35 * st), heiss);
+        f += t.r * rgb(0xff6a3a) * .13 * (1 - heiss) * exp(-tiefe * 2);
+        // Lavasee am Fuß, dort sammelt sich alles
+        float see = smoothstep(-.375, -.40, q.y + .012 * sin(q.x * 12) + .012 * wolken(q * 9, 3)); if (see > 0) {
+            float2 a = float2(q.x / (-q.y + .02) * .45, 1 / (-q.y - .30)); float kr = wolken(float2(a.x * 9 + zeit * .02, a.y * .9), 5), ris = smoothstep(.09, .0, abs(kr - .5));
+            float3 ls = lerp(rgb(0x1c0808), rgb(0x3a100a), kr) + (rgb(0xff5a10) * ris + rgb(0xffd060) * pow(ris, 4)) * 1.1; ls += t * rgb(0xffa050) * .5; f = lerp(f, ls, see);
+        }
+        c = lerp(c, f, smoothstep(-px, px, e));
+    }
+    return c;
+}
+Teil teil(uint id, float4 z) {
+    Teil t = (Teil)0; float st = stoss();
+    if (id < 5600) {
+        // Fontäne: Buchstaben und Glutbrocken auf Wurfbahnen
+        float d = 2.2 + 1.6 * z.w, a = (zeit + z.x * 40) / d, s = frac(a); float4 y = zufall4(id * 7 + uint(floor(a)) * 7919); float w = (y.x + y.y - 1) * .62, v = .34 + .30 * y.z; float T = s * d * .72;
+        t.ort = float2((y.w - .5) * .05, KY - .01) + float2(sin(w) * v * T, cos(w) * v * T - .165 * T * T); float2 vv = float2(sin(w) * v, cos(w) * v - .33 * T); bool b = id % 3 == 0;
+        uint zs[12] = { 69, 82, 82, 79, 82, 33, 78, 85, 76, 76, 63, 88 }; t.form = b ? zs[id / 3 % 12] : 0; t.groesse = b ? .0045 + .005 * y.z : .0010 + .0022 * y.w; float k = zeit * 2 * (y.x - .5) + 6 * y.y; t.strecke = b ? float2(cos(k), sin(k)) * 1e-5 : vv * .018;
+        t.farbe = lerp(rgb(0xfff0b0), rgb(0xff2c08), smoothstep(0, .8, s)) * (b ? .85 : .7) * smoothstep(1, .6, s);
+        if (t.ort.y < hang(t.ort.x) - .01 && s > .3) t.groesse = 0;
+    } else {
+        float s = frac(z.y + zeit * (.02 + .03 * z.z)); t.ort = float2((z.x - .5) * 1.7 + .04 * sin(zeit * .5 + 30 * z.w), -.45 + .9 * s); t.groesse = .0008 + .0015 * z.w * z.w; t.farbe = rgb(0xff7a2a) * sin(PI * s) * (.4 + .6 * sin(zeit * (2 + 3 * z.w) + 30 * z.x)); t.farbe = max(t.farbe, 0);
+    }
+    return t;
+}
