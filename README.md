@@ -8,7 +8,7 @@ Weitere Vorschauen: [Code](vorschau/Code.png) · [Claude](vorschau/Claude.png). 
 
 ## Starten
 
-Mit [Rust](https://rustup.rs) bauen: `cargo build --release`. Dann den Inhalt von `szenen` nach `Bilder\Wallpapers` kopieren (jeder Unterordner ist ein Theme) und `target\release\omawall.exe` doppelklicken. omawall läuft im Tray; beim ersten Start öffnet sich die Auswahl.
+Unter [Releases](https://github.com/7ulez/Rustapete/releases/latest) das ZIP laden und an einen festen Ort entpacken. Den Inhalt von `szenen` nach `Bilder\Wallpapers` kopieren (jeder Unterordner ist ein Theme) und `omawall.exe` doppelklicken. Die Datei ist nicht signiert, Windows kann deshalb beim ersten Start warnen. omawall läuft im Tray; beim ersten Start öffnet sich die Auswahl.
 
 ## Tasten
 
@@ -132,3 +132,9 @@ Wallpaper Engine, Lively und ähnliche Programme zeichnen auf dieselbe Ebene. Am
 ```
 cargo build --release
 ```
+
+Die exe liegt danach unter `target\release\omawall.exe`.
+
+## Lizenz
+
+[MIT](LICENSE). Ausgenommen ist das Schriftbild `src/schrift.png`: Es ist aus [JetBrains Mono](https://github.com/JetBrains/JetBrainsMono) erzeugt und steht unter der [SIL Open Font License 1.1](https://openfontlicense.org). Online geladene Bilder und Videos behalten die Lizenz ihrer Urheber.
